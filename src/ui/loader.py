@@ -628,7 +628,10 @@ class Application:
 
     def _remember_file(self, key, path):
         """Remember a successfully loaded/saved file for startup auto-load."""
-        self.preferences[key] = str(path)
+        value = str(path)
+        if self.preferences.get(key) == value:
+            return
+        self.preferences[key] = value
         self._save_preferences()
 
     def _refresh_recent_decks(self):
@@ -804,13 +807,14 @@ class Application:
                                 deck_error=deck_errors[medium],
                             ))
                     locked = bool(reasons)
+                    text = (" ".join(reasons) if locked
+                            else getattr(widget, "_tooltip_default", None))
                     if widget is not None:
-                        widget.configure(state="disabled" if locked else "normal")
-                        set_tooltip(
-                            widget,
-                            " ".join(reasons) if locked
-                            else getattr(widget, "_tooltip_default", None),
-                        )
+                        desired_state = "disabled" if locked else "normal"
+                        if str(widget.cget("state")) != desired_state:
+                            widget.configure(state=desired_state)
+                        if getattr(widget, "_tooltip_text", None) != text:
+                            set_tooltip(widget, text)
                     if locked and var is not None and var.get():
                         var.set(0)
 
@@ -931,10 +935,9 @@ class Application:
         self.desk_status.configure(text=self._describe(config))
         self._refresh_content_locks()
         self._set_start_enabled(True)
+        remember_recent_deck(self.preferences, config.path)
         self._remember_file("last_deck", config.path)
         if not quiet:
-            remember_recent_deck(self.preferences, config.path)
-            self._save_preferences()
             self._refresh_recent_decks()
         log_debug(f"deck loaded: {config.path}")
 
@@ -953,35 +956,50 @@ class Application:
 
     def _fill_categories(self, config):
         """One checkbox per category: checked means it is used in the session."""
-        for child in self.categories_list.winfo_children():
-            child.destroy()
-        self.category_vars = {}
-        self.category_checks = {}
         if config is None:
+            for child in self.categories_list.winfo_children():
+                child.destroy()
+            self.category_vars = {}
+            self.category_checks = {}
             self.categories_empty.pack(anchor="w", padx=ui(6), pady=ui((4, 0)))
             return
 
+        counts = {}
+        for card in config.cards.values():
+            counts[card.category] = counts.get(card.category, 0) + 1
+        names = list(config.categories)
+        if list(self.category_checks) != names:
+            for child in self.categories_list.winfo_children():
+                child.destroy()
+            self.category_vars = {}
+            self.category_checks = {}
+            for name in names:
+                var = tk.IntVar()
+                check = tk.Checkbutton(
+                    self.categories_list,
+                    text=name,
+                    variable=var,
+                    font=THEME_FONT,
+                    anchor="w", justify="left", wraplength=ui(170),
+                )
+                check.configure(command=lambda box=check, box_var=var: box.configure(
+                    fg=self._category_colour(box_var)))
+                add_tooltip(check, SETTING_TOOLTIPS["loaded_categories"])
+                check.pack(fill="x", padx=ui(6))
+                self.category_vars[name] = var
+                self.category_checks[name] = check
+
         self.categories_empty.pack_forget()
-        for name, category in config.categories.items():
-            if category.enabled:
-                count = sum(1 for card in config.cards.values() if card.category == name)
-            else:
-                count = config.disabled.get(name, 0)
-            var = tk.IntVar(value=1 if category.enabled else 0)
-            check = tk.Checkbutton(
-                self.categories_list,
+        for name in names:
+            category = config.categories[name]
+            var = self.category_vars[name]
+            var.set(1 if category.enabled else 0)
+            count = counts.get(name, config.disabled.get(name, 0))
+            check = self.category_checks[name]
+            check.configure(
                 text=f"{name} ({count})",
-                variable=var,
-                font=THEME_FONT,
                 fg=self._category_colour(var),
-                anchor="w", justify="left", wraplength=ui(170),
             )
-            check.configure(command=lambda box=check, box_var=var: box.configure(
-                fg=self._category_colour(box_var)))
-            add_tooltip(check, SETTING_TOOLTIPS["loaded_categories"])
-            check.pack(fill="x", padx=ui(6))
-            self.category_vars[name] = var
-            self.category_checks[name] = check
 
     def _set_category(self, name, enabled):
         """Set one category checkbox from loaded settings."""

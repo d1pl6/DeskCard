@@ -202,8 +202,13 @@ def save_preferences(preferences: dict[str, Any],
                      path: str | Path | None = None) -> None:
     """Write preferences atomically, creating the parent directory if needed."""
     target = Path(path) if path is not None else PREFERENCES_PATH
-    target.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(preferences, indent=2, ensure_ascii=False) + "\n"
+    try:
+        if target.is_file() and target.read_text(encoding="utf-8") == payload:
+            return
+    except OSError:
+        pass
+    target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_name(target.name + ".tmp")
     temp.write_text(payload, encoding="utf-8")
     os.replace(temp, target)
@@ -216,12 +221,19 @@ def clear_remembered_files(preferences: dict[str, Any]) -> None:
     preferences["recent_decks"] = []
 
 
-def remember_recent_deck(preferences: dict[str, Any], path: str | Path) -> None:
-    """Put a successfully loaded deck first in the recent list (max 10)."""
+def remember_recent_deck(preferences: dict[str, Any], path: str | Path) -> bool:
+    """Put a successfully loaded deck first in the recent list (max 10).
+
+    Returns ``True`` when the recent list changed.
+    """
     value = str(path)
     paths = [item for item in preferences.get("recent_decks", [])
              if isinstance(item, str) and item != value]
-    preferences["recent_decks"] = [value, *paths][:10]
+    recent = [value, *paths][:10]
+    if preferences.get("recent_decks") == recent:
+        return False
+    preferences["recent_decks"] = recent
+    return True
 
 
 def window_geometry(window) -> dict[str, int]:
@@ -256,18 +268,28 @@ def apply_window_preferences(window, preferences: dict[str, Any], key: str) -> N
         window.geometry(f"+{x}+{y}")
 
 
-def remember_window_preferences(window, preferences: dict[str, Any], key: str) -> None:
-    """Update ``preferences`` with the current window state."""
+def remember_window_preferences(window, preferences: dict[str, Any], key: str) -> bool:
+    """Update ``preferences`` with the current window state.
+
+    Returns ``True`` when stored window data changed.
+    """
     geometry = window_geometry(window)
-    saved = dict(preferences.get("windows", {}).get(key, {}))
+    windows = preferences.setdefault("windows", {})
+    saved = dict(windows.get(key, {}))
+    changed = False
     if preferences.get("remember_geometry"):
-        saved["width"] = geometry["width"]
-        saved["height"] = geometry["height"]
+        for field in ("width", "height"):
+            if saved.get(field) != geometry[field]:
+                saved[field] = geometry[field]
+                changed = True
     if preferences.get("remember_position"):
-        saved["x"] = geometry["x"]
-        saved["y"] = geometry["y"]
+        for field in ("x", "y"):
+            if saved.get(field) != geometry[field]:
+                saved[field] = geometry[field]
+                changed = True
     if saved:
-        preferences.setdefault("windows", {})[key] = saved
+        windows[key] = saved
+    return changed
 
 
 def _positive_int(value):

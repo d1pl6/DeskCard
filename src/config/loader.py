@@ -34,11 +34,14 @@ SCORE_DELTAS = {"easy": 10, "light": 5, "medium": 2, "hard": 0, "impossible": -5
 
 def _strip_comments(text: str) -> str:
     """Drop ``#`` comments that sit outside JSON string literals."""
+    if "#" not in text:
+        return text
     out: list[str] = []
     in_string = False
     escaped = False
     index = 0
-    while index < len(text):
+    length = len(text)
+    while index < length:
         char = text[index]
         if in_string:
             out.append(char)
@@ -48,15 +51,20 @@ def _strip_comments(text: str) -> str:
                 escaped = True
             elif char == '"':
                 in_string = False
-        elif char == '"':
+            index += 1
+            continue
+        if char == '"':
             out.append(char)
             in_string = True
-        elif char == "#":
-            while index < len(text) and text[index] != "\n":
-                index += 1
-            continue  # the newline itself is kept
-        else:
-            out.append(char)
+            index += 1
+            continue
+        if char == "#":
+            newline = text.find("\n", index)
+            if newline == -1:
+                break
+            index = newline
+            continue
+        out.append(char)
         index += 1
     return "".join(out)
 

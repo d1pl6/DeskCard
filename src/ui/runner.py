@@ -263,8 +263,8 @@ class SessionRunner:
         self._clear_timer()
         self._commit_visible()
         try:
-            self.session.record(presentation, grade.lower())
-        except (ConfigError, OSError) as error:
+            self.session.record(presentation, grade.lower(), save=False)
+        except ValueError as error:
             self._report_error(error)
         self._finalize()
 
@@ -298,15 +298,15 @@ class SessionRunner:
     def _record_connect(self, pair_results):
         self._commit_visible()
         try:
-            self.session.record_connect(self.current, pair_results)
-        except (ConfigError, OSError) as error:
+            self.session.record_connect(self.current, pair_results, save=False)
+        except ValueError as error:
             self._report_error(error)
 
     def _record_binary(self, correct):
         self._commit_visible()
         try:
-            self.session.record_correct(self.current, correct)
-        except (ConfigError, OSError) as error:
+            self.session.record_correct(self.current, correct, save=False)
+        except ValueError as error:
             self._report_error(error)
 
     def _commit_visible(self):
@@ -459,6 +459,7 @@ class SessionRunner:
 
         self._status_frame = frame
         self._status_labels = {}
+        self._status_rendered = {}
         for key in enabled:
             label = tk.Label(
                 frame, text="", bg=THEME_BG, fg=THEME_FG,
@@ -485,7 +486,11 @@ class SessionRunner:
             ),
         }
         for key, label in self._status_labels.items():
-            label.configure(text=values[key])
+            text = values[key]
+            if self._status_rendered.get(key) == text:
+                continue
+            self._status_rendered[key] = text
+            label.configure(text=text)
         try:
             self._status_job = self.window.after(1000, self._update_status)
         except tk.TclError:
@@ -559,12 +564,22 @@ class SessionRunner:
         stop_audio()
         self._clear_status()
         window = self.window
+        current = self.current
         self.window = None
         self.app = None
         self.current = None
         if window is not None:
-            remember_window_preferences(window, self.preferences, "exercise")
-            save_preferences(self.preferences)
+            try:
+                remember = self.preferences.get("remember_geometry", False) or \
+                    self.preferences.get("remember_position", False)
+                exercise = current.exercise if current is not None else "exercise"
+                if remember and window.winfo_exists():
+                    changed = remember_window_preferences(
+                        window, self.preferences, exercise)
+                    if changed:
+                        save_preferences(self.preferences)
+            except Exception:
+                pass
             try:
                 window.destroy()
             except tk.TclError:
@@ -611,7 +626,7 @@ class SessionRunner:
     def _save_session(self):
         try:
             self.session.commit_visible(self._shown)
-            self.session.finish()
+            self.session.save()
         except (ConfigError, OSError) as error:
             self._report_error(error)
 

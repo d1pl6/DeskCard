@@ -186,6 +186,9 @@ class AppPreferencesTests(unittest.TestCase):
             def commit_visible(self, shown):
                 pass
 
+            def save(self):
+                pass
+
             def finish(self):
                 pass
 

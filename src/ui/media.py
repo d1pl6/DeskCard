@@ -5,27 +5,25 @@ PhotoImage objects alive in a cache so Tk never garbage-collects them while a
 label is still displaying them.
 """
 
+import importlib.util
 import os
 import tkinter as tk
 from collections import OrderedDict
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-try:
-    import pygame
-except ImportError:  # pragma: no cover - exercised only on minimal installs
-    pygame = None
-
 try:  # imported as src.ui.media
     from ..app_preferences import IMAGE_DISPLAY_MODES
 except ImportError:  # started as a script from src/ui
     from app_preferences import IMAGE_DISPLAY_MODES
 
-try:  # Pillow is optional; image-only cards degrade to a placeholder.
-    from PIL import Image, ImageTk
-except ImportError:  # pragma: no cover - exercised only on minimal installs
-    Image = None
-    ImageTk = None
+pygame = None
+_PYGAME_CHECKED = False
+_PYGAME_SPEC = None
+Image = None
+ImageTk = None
+_PIL_CHECKED = False
+_PIL_SPEC = None
 
 
 _AUDIO_INITIALIZED = False
@@ -36,14 +34,72 @@ _IMAGE_MODE = "fit"
 _IMAGE_MAX = (0, 0)
 
 
+def _pygame_spec_available():
+    global _PYGAME_SPEC
+    if _PYGAME_SPEC is None:
+        _PYGAME_SPEC = importlib.util.find_spec("pygame") is not None
+    return _PYGAME_SPEC
+
+
+def _ensure_pygame():
+    """Import pygame on first use so text-only sessions avoid startup cost."""
+    global pygame, _PYGAME_CHECKED, _PYGAME_SPEC
+    if pygame is not None:
+        return pygame
+    if _PYGAME_CHECKED:
+        return None
+    _PYGAME_CHECKED = True
+    try:
+        import pygame as _pygame
+    except ImportError:  # pragma: no cover - exercised only on minimal installs
+        _PYGAME_SPEC = False
+        return None
+    pygame = _pygame
+    _PYGAME_SPEC = True
+    return pygame
+
+
+def _pil_spec_available():
+    global _PIL_SPEC
+    if _PIL_SPEC is None:
+        _PIL_SPEC = importlib.util.find_spec("PIL.Image") is not None
+    return _PIL_SPEC
+
+
+def _ensure_pil():
+    """Import Pillow on first use so text-only sessions avoid startup cost."""
+    global Image, ImageTk, _PIL_CHECKED, _PIL_SPEC
+    if Image is not None and ImageTk is not None:
+        return Image, ImageTk
+    if _PIL_CHECKED:
+        return None, None
+    _PIL_CHECKED = True
+    try:
+        from PIL import Image as _Image, ImageTk as _ImageTk
+    except ImportError:  # pragma: no cover - exercised only on minimal installs
+        _PIL_SPEC = False
+        return None, None
+    Image, ImageTk = _Image, _ImageTk
+    _PIL_SPEC = True
+    return Image, ImageTk
+
+
 def audio_available():
     """Whether the audio backend can be imported."""
-    return pygame is not None
+    if pygame is not None:
+        return True
+    if _PYGAME_CHECKED:
+        return False
+    return _pygame_spec_available()
 
 
 def image_available():
     """Whether the image backend can be imported."""
-    return Image is not None and ImageTk is not None
+    if Image is not None and ImageTk is not None:
+        return True
+    if _PIL_CHECKED:
+        return False
+    return _pil_spec_available()
 
 
 def configure_images(mode="fit", max_width=0, max_height=0):
@@ -83,30 +139,33 @@ def play_audio(path):
     global _AUDIO_INITIALIZED, _SOUND
     if not path:
         return False
-    if pygame is None:
+    backend = _ensure_pygame()
+    if backend is None:
         raise RuntimeError("cannot play audio: pygame (pygame-ce) is not installed")
     try:
         if not _AUDIO_INITIALIZED:
-            pygame.mixer.init()
+            backend.mixer.init()
             _AUDIO_INITIALIZED = True
         stop_audio()
-        _SOUND = pygame.mixer.Sound(str(path))
+        _SOUND = backend.mixer.Sound(str(path))
         _SOUND.play()
         return True
-    except pygame.error as error:
+    except backend.error as error:
         raise RuntimeError(f"cannot play audio {path}: {error}") from error
 
 
 def stop_audio():
     """Stop current playback; safe to call when nothing is playing."""
-    if pygame is not None and _AUDIO_INITIALIZED:
-        pygame.mixer.stop()
+    backend = pygame
+    if backend is not None and _AUDIO_INITIALIZED:
+        backend.mixer.stop()
     global _SOUND
     _SOUND = None
 
 
 def audio_busy():
-    return pygame is not None and _AUDIO_INITIALIZED and pygame.mixer.get_busy()
+    backend = pygame
+    return backend is not None and _AUDIO_INITIALIZED and backend.mixer.get_busy()
 
 
 def load_image(path, max_size=(240, 150)):
@@ -117,7 +176,10 @@ def load_image(path, max_size=(240, 150)):
     leaves small images alone while centre-cropping larger ones to the slot.
     A global max-image preference can only shrink the slot size.
     """
-    if not path or Image is None or ImageTk is None:
+    if not path:
+        return None
+    image_mod, image_tk = _ensure_pil()
+    if image_mod is None or image_tk is None:
         return None
     size = _effective_size(max_size)
     key = (str(path), size, _IMAGE_MODE, _IMAGE_MAX)
@@ -125,17 +187,24 @@ def load_image(path, max_size=(240, 150)):
         _IMAGE_CACHE.move_to_end(key)
         return _IMAGE_CACHE[key]
     try:
-        with Image.open(path) as source:
-            image = source.convert("RGBA")
+        with image_mod.open(path) as source:
+            resample = image_mod.Resampling.LANCZOS
+            needs_alpha = "A" in source.getbands() or (
+                source.mode == "P" and "transparency" in source.info
+            )
+            target_mode = "RGBA" if needs_alpha else "RGB"
             if _IMAGE_MODE == "stretch":
-                image = image.resize(size, Image.Resampling.LANCZOS)
+                image = source.resize(size, resample)
             elif _IMAGE_MODE == "fit":
-                image.thumbnail(size, Image.Resampling.LANCZOS)
+                fitted = source.copy()
+                fitted.thumbnail(size, resample)
+                image = fitted
             else:  # original: keep native size, honour global cap, crop to slot
                 cap_width, cap_height = _IMAGE_MAX
-                cap = (cap_width or image.width, cap_height or image.height)
-                if cap != (image.width, image.height):
-                    image.thumbnail(cap, Image.Resampling.LANCZOS)
+                cap = (cap_width or source.width, cap_height or source.height)
+                image = source.copy()
+                if cap != (source.width, source.height):
+                    image.thumbnail(cap, resample)
                 if image.width > size[0] or image.height > size[1]:
                     left = max(0, (image.width - size[0]) // 2)
                     top = max(0, (image.height - size[1]) // 2)
@@ -144,7 +213,9 @@ def load_image(path, max_size=(240, 150)):
                         min(image.width, left + size[0]),
                         min(image.height, top + size[1]),
                     ))
-            photo = ImageTk.PhotoImage(image)
+            if image.mode != target_mode:
+                image = image.convert(target_mode)
+            photo = image_tk.PhotoImage(image)
     except (OSError, ValueError):
         return None
     _IMAGE_CACHE[key] = photo

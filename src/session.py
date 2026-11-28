@@ -16,6 +16,7 @@ import math
 import random
 import re
 import unicodedata
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -434,7 +435,7 @@ class _Draw:
 @dataclass
 class _Pool:
     settings: ExerciseSettings
-    draws: list[_Draw]
+    draws: deque[_Draw]
 
 
 # ---------------------------------------------------------------------------
@@ -492,6 +493,8 @@ class Session:
                     self.score_deltas[grade] = int(delta)
         self.media_base = config.path.resolve().parent
         self.warnings: list[str] = []
+        self._warned: set[str] = set()
+        self._media_exists: dict[str, bool] = {}
         # Presentations are built (and their direction counters bumped) as a
         # batch. Keep the baseline so only draws the UI really displayed are
         # persisted; see commit_visible().
@@ -500,6 +503,7 @@ class Session:
             for key, card in self.config.cards.items()
         }
         self._presented_draws: dict[int, tuple[tuple[str, bool, str], ...]] = {}
+        self._directions_committed = False
         # A settings file's category states override the deck's own enabled
         # flags; the UI passes its checkboxes explicitly when they differ.
         states = self.settings.categories if category_states is None else category_states
@@ -527,6 +531,12 @@ class Session:
         if changed and save_categories:
             save_config(self.config)
 
+    def _warn(self, message: str) -> None:
+        if message in self._warned:
+            return
+        self._warned.add(message)
+        self.warnings.append(message)
+
     def _warn_if_short(self) -> None:
         """Warn up front when the deck cannot fill the requested batches."""
         batches = self.settings.global_.batches
@@ -534,7 +544,7 @@ class Session:
             return
         available = sum(len(pool.draws) for pool in self._pools)
         if available < batches * self.settings.global_.batch_size:
-            self.warnings.append("session ended early: not enough playable cards")
+            self._warn("session ended early: not enough playable cards")
 
     # -- pool construction --------------------------------------------------
     def _build_pools(self) -> list[_Pool]:
@@ -583,9 +593,7 @@ class Session:
                 if name in ("choose", "write") and not any(
                         "text" in CONTENT_MODES[mode] for mode in answer_modes
                 ):
-                    message = f"{name}: answer must include text"
-                    if message not in self.warnings:
-                        self.warnings.append(message)
+                    self._warn(f"{name}: answer must include text")
                     continue
                 if not self._content_ok(prompt, prompt_modes, f"{label}/prompt"):
                     continue
@@ -597,19 +605,19 @@ class Session:
                     answer_texts.add(answer.text)
                 draws.append(_Draw(card.key, direction, count, prompt_modes, answer_modes))
             if name == "choose" and len(answer_texts) < 2:
-                self.warnings.append(
+                self._warn(
                     f"choose: needs at least 2 choices, only {len(answer_texts)} available"
                 )
                 continue
             if name == "connect" and len(draws) < 2:
-                self.warnings.append(
+                self._warn(
                     f"connect: needs at least 2 cards, only {len(draws)} available"
                 )
                 continue
             if draws:
-                pools.append(_Pool(exercise, draws))
+                pools.append(_Pool(exercise, deque(draws)))
             else:
-                self.warnings.append(f"{name}: no playable cards")
+                self._warn(f"{name}: no playable cards")
         order = {name: index for index, name in enumerate(self.exercise_order)}
         pools.sort(key=lambda pool: order[pool.settings.name])
         return pools
@@ -659,10 +667,15 @@ class Session:
             return None
         path = Path(value)
         target = path if path.is_absolute() else self.media_base / path
-        if not target.is_file():
+        key = str(target)
+        exists = self._media_exists.get(key)
+        if exists is None:
+            exists = target.is_file()
+            self._media_exists[key] = exists
+        if not exists:
             warnings.append(f"{label}: media file missing: {value}")
             return None
-        return str(target)
+        return key
 
     def _faces(self, card: CardRecord, direction: str,
                label: str) -> tuple[FaceSpec, FaceSpec, tuple[str, ...]]:
@@ -794,7 +807,7 @@ class Session:
                 if self._only_short_connect_left():
                     return None
                 continue
-            draw = pool.draws.pop(0)
+            draw = pool.draws.popleft()
             card = self.config.card(draw.card_id)
             if card is None:
                 continue
@@ -814,9 +827,7 @@ class Session:
                 )
             if exercise.name in ("choose", "write") and not any(
                     "text" in CONTENT_MODES[mode] for mode in draw.answer_modes):
-                message = f"{exercise.name}: answer must include text"
-                if message not in self.warnings:
-                    self.warnings.append(message)
+                self._warn(f"{exercise.name}: answer must include text")
                 continue
             prompt = self._filter_face(prompt, draw.prompt_modes)
             answer = self._filter_face(answer, draw.answer_modes)
@@ -896,18 +907,24 @@ class Session:
             candidates = [
                 other for other in candidates if abs(other.score - card.score) <= 10
             ]
-        others = [
-            _normalize_spaces(
-                other.back.text if direction == "normal" else other.front.text
-            )
-            for other in candidates
-        ]
-        distractors = list(dict.fromkeys(text for text in others if text and text != answer))
-        self.rng.shuffle(distractors)
+        distractors = list(dict.fromkeys(
+            text for other in candidates
+            for text in [self._answer_text(other, direction)]
+            if text and text != answer
+        ))
+        if len(distractors) > exercise.answer_choices - 1:
+            distractors = self.rng.sample(distractors, exercise.answer_choices - 1)
+        else:
+            self.rng.shuffle(distractors)
         choices = distractors[:exercise.answer_choices - 1]
         choices.append(answer)
         self.rng.shuffle(choices)
         return tuple(choices), choices.index(answer)
+
+    @staticmethod
+    def _answer_text(card: CardRecord, direction: str) -> str:
+        face = card.back if direction == "normal" else card.front
+        return _normalize_spaces(face.text)
 
     def _connect_presentation(self, exercise: ExerciseSettings, draw: _Draw,
                               warnings: tuple[str, ...],
@@ -933,7 +950,7 @@ class Session:
         used = [draw]
         all_warnings = list(warnings)
         while len(used) < wanted and pool.draws:
-            used.append(pool.draws.pop(0))
+            used.append(pool.draws.popleft())
         if len(used) < 2:
             return None
         pairs: list[ConnectPairSpec] = []
@@ -970,10 +987,13 @@ class Session:
         """Keep direction counters only for presentations the UI displayed.
 
         Materializing a session builds every presentation up front, which also
-        bumps counters for cards the user may never see. Before any save, reset
-        each counter to its pre-session value and re-apply only the draws that
-        were actually shown.
+        bumps counters for cards the user may never see. Before the first save,
+        reset counters to their pre-session value and re-apply only shown draws.
+        Subsequent calls are no-ops because record() commits the current state.
         """
+        if self._directions_committed:
+            return
+        self._directions_committed = True
         for card_id, (normal, reverse) in self._initial_directions.items():
             card = self.config.card(card_id)
             if card is None:
@@ -990,8 +1010,8 @@ class Session:
                 if card is not None:
                     self._count_direction(card, direction)
 
-    def _apply_grades(self, grades: dict[str, str]) -> None:
-        """Apply one grade per card and save the deck once."""
+    def _apply_grades(self, grades: dict[str, str], *, save: bool = True) -> None:
+        """Apply one grade per card; save the deck unless batching records."""
         if any(grade not in self.score_deltas for grade in grades.values()):
             raise ValueError("unknown grade in result")
         stamp = (
@@ -1006,21 +1026,24 @@ class Session:
             card.data["score"] = max(0, min(100, card.score + delta))
             card.data[grade] = card.count(grade) + 1
             card.data["last-reviewed"] = stamp
-        save_config(self.config)
+        if save:
+            self.save()
 
-    def record(self, presentation: Presentation, grade: str) -> None:
-        """Apply one result to every card used by ``presentation`` and save."""
-        self._apply_grades({card_id: grade for card_id in presentation.card_ids})
+    def record(self, presentation: Presentation, grade: str, *,
+               save: bool = True) -> None:
+        """Apply one result to every card used by ``presentation``."""
+        self._apply_grades({card_id: grade for card_id in presentation.card_ids},
+                           save=save)
 
     def record_connect(self, presentation: Presentation,
-                       results: dict[str, bool]) -> None:
+                       results: dict[str, bool], *, save: bool = True) -> None:
         """Grade a Connect presentation using the configured scoring mode."""
         card_ids = list(presentation.card_ids)
         correct = {card_id: bool(results.get(card_id, False)) for card_id in card_ids}
         mode = self.settings.exercises["connect"].connect_scoring
         if mode == "all_or_nothing":
             grade = "easy" if all(correct.values()) else "impossible"
-            self.record(presentation, grade)
+            self.record(presentation, grade, save=save)
             return
         if mode == "per_pair":
             grades = {
@@ -1044,14 +1067,19 @@ class Session:
                 grade = "hard"
             else:
                 grade = "impossible"
-            self.record(presentation, grade)
+            self.record(presentation, grade, save=save)
             return
-        self._apply_grades(grades)
+        self._apply_grades(grades, save=save)
 
-    def record_correct(self, presentation: Presentation, correct: bool) -> None:
+    def record_correct(self, presentation: Presentation, correct: bool, *,
+                       save: bool = True) -> None:
         """Record a binary result using the initial Easy/Impossible rule."""
-        self.record(presentation, "easy" if correct else "impossible")
+        self.record(presentation, "easy" if correct else "impossible", save=save)
+
+    def save(self) -> None:
+        """Persist the current deck state."""
+        save_config(self.config)
 
     def finish(self) -> None:
         """Persist any in-memory changes (direction counters, for example)."""
-        save_config(self.config)
+        self.save()

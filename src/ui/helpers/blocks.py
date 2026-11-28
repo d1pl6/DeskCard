@@ -278,16 +278,24 @@ class Section:
         self.advanced = bool(spec.get("advanced"))
         self.blocks = [make_block(block) for block in spec["blocks"]]
         self.frame = None
+        self._tooltips_bound = False
 
     def build(self, parent):
-        """Create the section frame, heading and blocks under `parent`."""
+        """Create widgets eagerly; bind tooltips lazily on first show."""
         self.frame = tk.Frame(parent)
         tk.Label(self.frame, text=self.title, font=THEME_FONT_BOLD).pack(
             fill="x", pady=SECTION_PADY)
         for block in self.blocks:
-            frame = block.build(self.frame)
-            add_tooltip(frame, tooltip_for_block(block))
+            block.build(self.frame)
         return self.frame
+
+    def ensure_built(self):
+        if self._tooltips_bound or self.frame is None:
+            return
+        for block in self.blocks:
+            if block.frame is not None:
+                add_tooltip(block.frame, tooltip_for_block(block))
+        self._tooltips_bound = True
 
     def pack(self, show_advanced):
         """Pack the visible parts in authored order, or hide the whole section."""
@@ -296,12 +304,17 @@ class Section:
         self.frame.pack_forget()
         if self.advanced and not show_advanced:
             return
+        visible_blocks = [
+            block for block in self.blocks
+            if not (block.advanced and not show_advanced)
+        ]
+        if not visible_blocks:
+            return
+        self.ensure_built()
         self.frame.pack(fill="x")
         for block in self.blocks:
             block.frame.pack_forget()
-        for block in self.blocks:
-            if block.advanced and not show_advanced:
-                continue
+        for block in visible_blocks:
             block.frame.pack(fill="x", pady=block.pady)
 
 
@@ -323,6 +336,13 @@ class ExerciseTab:
     def show_advanced(self):
         """Hide or show advanced blocks according to the tab's toggle."""
         show = bool(self.advanced_var.get())
+        if not show and not any(
+            block.advanced for section in self.sections for block in section.blocks
+        ):
+            for section in self.sections:
+                if section._built:
+                    section.pack(show)
+            return
         for section in self.sections:
             section.pack(show)
 

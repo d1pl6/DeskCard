@@ -388,6 +388,9 @@ def set_tooltip(widget, text, *, remember_default=False):
     if remember_default or not hasattr(widget, "_tooltip_default"):
         widget._tooltip_default = text
     old = getattr(widget, "_tooltip", None)
+    if old is not None and old.text == text:
+        widget._tooltip_text = text
+        return
     if old is not None:
         old._hide()
         for sequence, command in old.bindings:
