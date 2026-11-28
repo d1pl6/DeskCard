@@ -232,6 +232,17 @@ DIRECTION_OPTIONS = [
     ("reverse", "Reverse (A - P)"),
     ("random", "Random"),
 ]
+ANSWER_MATCH_OPTIONS = [
+    ("relaxed", "Relaxed case, strict diacritics"),
+    ("exact", "Exact string"),
+    ("ignore_diacritics", "Ignore diacritics"),
+]
+CONNECT_SCORING_OPTIONS = [
+    ("all_or_nothing", "All or nothing"),
+    ("per_pair", "Per pair"),
+    ("partial_credit", "Partial credit / grade ladder"),
+    ("penalty_only", "Penalty only"),
+]
 
 
 def prompt_section(include_listens=True):
@@ -326,6 +337,8 @@ CONNECT_SECTIONS = [
              "options": CONTENT_OPTIONS, "default": "text_only"},
             {"key": "answer_sub", "label": "Show Sub", "kind": "radios",
              "advanced": True, "options": SUB_OPTIONS, "default": "after"},
+            {"key": "connect_scoring", "label": "Scoring mode", "kind": "radios",
+             "options": CONNECT_SCORING_OPTIONS, "default": "per_pair"},
             {"kind": "subheading", "text": "Difficulty", "advanced": True},
             {"key": "answer_connections", "label": "Number of connections (max 10)",
              "kind": "entry", "advanced": True, "default": "5"},
@@ -362,6 +375,8 @@ WRITE_SECTIONS = [
              "options": CONTENT_OPTIONS, "default": "text_only"},
             {"key": "answer_sub", "label": "Show Sub", "kind": "radios",
              "advanced": True, "options": SUB_OPTIONS, "default": "after"},
+            {"key": "answer_match", "label": "Answer matching", "kind": "radios",
+             "options": ANSWER_MATCH_OPTIONS, "default": "exact"},
             {"kind": "subheading", "text": "Difficulty"},
             {"key": "answer_time", "label": "Answer time limit",
              "kind": "entry", "hint": "0 = unlimited", "advanced": True, "default": "0"},
@@ -1233,6 +1248,16 @@ class Application:
                 score_deltas=self.preferences.get("score_deltas"),
                 count_all_directions=self.preferences.get(
                     "count_all_directions", True),
+                count_random_direction=self.preferences.get(
+                    "count_random_direction", True),
+                randomize_exercises=self.preferences.get(
+                    "randomize_exercises", True),
+                randomize_prompt_content=self.preferences.get(
+                    "randomize_prompt_content", True),
+                randomize_answer_content=self.preferences.get(
+                    "randomize_answer_content", True),
+                choose_distractor_source=self.preferences.get(
+                    "choose_distractor_source", "current_category"),
             )
         except (SettingsError, ConfigError, OSError) as error:
             messagebox.showerror("Cannot start session", str(error), parent=self.root)

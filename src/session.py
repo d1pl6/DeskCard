@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import random
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,7 +32,7 @@ __all__ = [
     "AnkiCardSpec", "ChooseCardSpec", "ConnectCardSpec", "ConnectPairSpec",
     "Delay", "ExerciseSettings", "FaceSpec", "GlobalSettings", "NormalizedSettings",
     "Presentation", "Session", "SettingsError", "WriteCardSpec",
-    "normalize_settings", "parse_time",
+    "matches_answer", "normalize_settings", "parse_time",
 ]
 
 
@@ -49,6 +50,13 @@ CONTENT_MODES = {
 SINGLE_MODES = frozenset({"text_only", "audio_only", "image_only"})
 SUB_MODES = frozenset({"always", "after", "never"})
 DIRECTIONS = frozenset({"normal", "reverse", "random"})
+ANSWER_MATCH_MODES = frozenset({"relaxed", "exact", "ignore_diacritics"})
+CONNECT_SCORING_MODES = frozenset({
+    "all_or_nothing", "per_pair", "partial_credit", "penalty_only",
+})
+DISTRACTOR_SOURCES = frozenset({
+    "deck_wide", "score_filter", "current_category", "score_band",
+})
 
 _TIME_RE = re.compile(r"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$")
 _SCORE_RE = re.compile(r"^(\d+)(?:-(\d+))?$")
@@ -58,6 +66,29 @@ _INT_RE = re.compile(r"^\d+$")
 def _normalize_spaces(value: str | None) -> str | None:
     """Treat a no-break space as the ordinary space exercises compare on."""
     return value.replace("\u00a0", " ") if value else value
+
+
+def _strip_diacritics(value: str) -> str:
+    """Remove combining marks so ``šest`` matches ``sest``."""
+    decomposed = unicodedata.normalize("NFD", value)
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def matches_answer(expected: str | None, typed: str | None, mode: str) -> bool:
+    """Compare a Write answer using the configured answer-matching mode."""
+    if expected is None or typed is None:
+        return False
+    if mode == "exact":
+        return expected == typed
+    if mode == "relaxed":
+        left = (_normalize_spaces(expected) or "").strip().casefold()
+        right = (_normalize_spaces(typed) or "").strip().casefold()
+        return left == right
+    if mode == "ignore_diacritics":
+        left = _strip_diacritics((_normalize_spaces(expected) or "").strip()).casefold()
+        right = _strip_diacritics((_normalize_spaces(typed) or "").strip()).casefold()
+        return left == right
+    raise ValueError(f"unknown answer-matching mode {mode!r}")
 
 # Defaults mirror the schema in src/ui/loader.py. A settings file may omit
 # fields; these keep the engine usable without a full settings file.
@@ -71,6 +102,8 @@ _EXERCISE_DEFAULTS = {
     "answer_choices": "5",
     "answer_connections": "5",
     "answer_time": "0",
+    "answer_match": "exact",
+    "connect_scoring": "per_pair",
     "other_direction": "normal",
     "other_score": "0-99",
     "random_score": "10",
@@ -190,6 +223,8 @@ class ExerciseSettings:
     answer_choices: int
     answer_connections: int
     answer_time: int | None  # None means no limit
+    answer_match: str  # Write matching mode
+    connect_scoring: str  # Connect grading mode
     other_direction: str
     other_score: tuple[int, int]
     random_score: int
@@ -268,6 +303,12 @@ def normalize_settings(data: dict[str, Any]) -> NormalizedSettings:
                                               minimum=2, maximum=10) or 5),
             answer_time=parse_time(values["answer_time"], f"{path}.answer_time",
                                    empty=None) or None,
+            answer_match=_parse_choice(values["answer_match"], f"{path}.answer_match",
+                                       ANSWER_MATCH_MODES, "exact"),
+            connect_scoring=_parse_choice(
+                values["connect_scoring"], f"{path}.connect_scoring",
+                CONNECT_SCORING_MODES, "per_pair",
+            ),
             other_direction=_parse_choice(values["other_direction"],
                                           f"{path}.other_direction", DIRECTIONS, "normal"),
             other_score=parse_score_filter(values["other_score"], f"{path}.other_score"),
@@ -385,7 +426,9 @@ class Delay:
 class _Draw:
     card_id: str
     direction: str  # resolved normal/reverse
-    count_direction: bool  # True only for the random direction setting
+    count_direction: bool
+    prompt_modes: tuple[str, ...]
+    answer_modes: tuple[str, ...]
 
 
 @dataclass
@@ -410,6 +453,11 @@ class Session:
         save_categories: bool = True,
         score_deltas: dict[str, int] | None = None,
         count_all_directions: bool = False,
+        count_random_direction: bool = True,
+        randomize_exercises: bool = True,
+        randomize_prompt_content: bool = True,
+        randomize_answer_content: bool = True,
+        choose_distractor_source: str = "current_category",
     ) -> None:
         """Build a session from a deck and settings.
 
@@ -417,12 +465,26 @@ class Session:
         results are always saved by :meth:`record` and :meth:`finish`.
         """
         self.config = config
+        self.rng = rng or random.Random()
         self.count_all_directions = count_all_directions
+        self.count_random_direction = count_random_direction
+        self.randomize_prompt_content = randomize_prompt_content
+        self.randomize_answer_content = randomize_answer_content
+        self.choose_distractor_source = (
+            choose_distractor_source if choose_distractor_source in DISTRACTOR_SOURCES
+            else "current_category"
+        )
+        self.exercise_order = list(EXERCISE_ORDER)
+        if randomize_exercises:
+            # Shuffle a copy of the RNG state so exercise order does not alter
+            # the directions, modes, jitter or choices drawn from self.rng.
+            order_rng = random.Random()
+            order_rng.setstate(self.rng.getstate())
+            order_rng.shuffle(self.exercise_order)
         self.settings = (
             settings if isinstance(settings, NormalizedSettings)
             else normalize_settings(settings)
         )
-        self.rng = rng or random.Random()
         self.score_deltas = dict(SCORE_DELTAS)
         if score_deltas:
             for grade, delta in score_deltas.items():
@@ -477,6 +539,8 @@ class Session:
     # -- pool construction --------------------------------------------------
     def _build_pools(self) -> list[_Pool]:
         pools: list[_Pool] = []
+        # Build in a fixed order so shuffling the display order does not change
+        # which random draws each exercise receives.
         for name in EXERCISE_ORDER:
             exercise = self.settings.exercises[name]
             if not exercise.enabled:
@@ -503,23 +567,35 @@ class Session:
             answer_texts: set[str] = set()
             for card in candidates:
                 direction, count = self._choose_direction(card, exercise.other_direction)
-                answer_text = card.back.text if direction == "normal" else card.front.text
-                if answer_text:
-                    answer_texts.add(answer_text)
-                prompt, answer, _ = self._faces(
-                    card, direction, f"{card.category}/{card.key}"
+                label = f"{card.category}/{card.key}"
+                prompt, answer, _ = self._faces(card, direction, label)
+                prompt_modes = self._pick_modes(
+                    exercise.prompt_type, self.randomize_prompt_content,
+                    prompt, f"{label}/prompt",
                 )
-                if name != "anki" and not self._content_ok(
-                    prompt, exercise.prompt_type, f"{card.category}/{card.key}/prompt"
+                answer_modes = self._pick_modes(
+                    exercise.answer_prompt, self.randomize_answer_content,
+                    answer, f"{label}/answer",
+                    require_text=name in ("choose", "write"),
+                )
+                if not prompt_modes or not answer_modes:
+                    continue
+                if name in ("choose", "write") and not any(
+                        "text" in CONTENT_MODES[mode] for mode in answer_modes
                 ):
+                    message = f"{name}: answer must include text"
+                    if message not in self.warnings:
+                        self.warnings.append(message)
                     continue
-                if name in ("choose", "connect", "write") and not self._content_ok(
-                    answer, exercise.answer_prompt, f"{card.category}/{card.key}/answer"
-                ):
+                if not self._content_ok(prompt, prompt_modes, f"{label}/prompt"):
                     continue
-                if name == "choose" and not answer.text:
+                if not self._content_ok(answer, answer_modes, f"{label}/answer"):
                     continue
-                draws.append(_Draw(card.key, direction, count))
+                if name in ("choose", "write") and not answer.text:
+                    continue
+                if name == "choose" and answer.text:
+                    answer_texts.add(answer.text)
+                draws.append(_Draw(card.key, direction, count, prompt_modes, answer_modes))
             if name == "choose" and len(answer_texts) < 2:
                 self.warnings.append(
                     f"choose: needs at least 2 choices, only {len(answer_texts)} available"
@@ -534,7 +610,27 @@ class Session:
                 pools.append(_Pool(exercise, draws))
             else:
                 self.warnings.append(f"{name}: no playable cards")
+        order = {name: index for index, name in enumerate(self.exercise_order)}
+        pools.sort(key=lambda pool: order[pool.settings.name])
         return pools
+
+    def _pick_modes(self, modes: tuple[str, ...], randomize: bool,
+                    face: FaceSpec, label: str, *,
+                    require_text: bool = False) -> tuple[str, ...]:
+        """Pick one checked mode the card can render for this exercise.
+
+        Modes whose medium is absent are excluded, and Choose/Write only pick
+        modes that include text. A card with no usable mode is skipped rather
+        than rendered with an empty face.
+        """
+        if not randomize or len(modes) < 2:
+            return modes
+        usable = tuple(
+            mode for mode in modes
+            if (not require_text or "text" in CONTENT_MODES[mode])
+            and self._content_ok(face, (mode,), label)
+        )
+        return (self.rng.choice(usable),) if usable else ()
 
     def _choose_direction(self, card: CardRecord, mode: str) -> tuple[str, bool]:
         """Return the resolved direction and whether it should be counted."""
@@ -551,7 +647,7 @@ class Session:
             direction = "normal"
         else:
             direction = "normal" if normal < reverse else "reverse"
-        return direction, True
+        return direction, self.count_random_direction
 
     def _count_direction(self, card: CardRecord, direction: str) -> None:
         field = "normal" if direction == "normal" else "reverse"
@@ -708,24 +804,24 @@ class Session:
             exercise = pool.settings
             content_warnings: list[str] = []
             self._content_ok(
-                prompt, exercise.prompt_type,
+                prompt, draw.prompt_modes,
                 f"{card.category}/{card.key}/prompt", content_warnings,
             )
             if exercise.name in ("choose", "connect", "write"):
                 self._content_ok(
-                    answer, exercise.answer_prompt,
+                    answer, draw.answer_modes,
                     f"{card.category}/{card.key}/answer", content_warnings,
                 )
             if exercise.name in ("choose", "write") and not any(
-                    "text" in CONTENT_MODES[mode] for mode in exercise.answer_prompt):
+                    "text" in CONTENT_MODES[mode] for mode in draw.answer_modes):
                 message = f"{exercise.name}: answer must include text"
                 if message not in self.warnings:
                     self.warnings.append(message)
                 continue
-            prompt = self._filter_face(prompt, exercise.prompt_type)
-            answer = self._filter_face(answer, exercise.answer_prompt)
+            prompt = self._filter_face(prompt, draw.prompt_modes)
+            answer = self._filter_face(answer, draw.answer_modes)
             visible_warnings = self._wanted_warnings(
-                tuple(warnings), exercise.prompt_type, exercise.answer_prompt,
+                tuple(warnings), draw.prompt_modes, draw.answer_modes,
             )
             counted: list[tuple[CardRecord, _Draw]] = []
             presentation = self._build_spec(
@@ -761,6 +857,14 @@ class Session:
             choices = self._choices(exercise, card, draw.direction, answer.text or "")
             if choices is None:
                 return None
+            if len(choices[0]) < 2:
+                message = (
+                    f"choose: not enough distractors for {card.category}/{card.key} "
+                    f"with {self.choose_distractor_source} sourcing"
+                )
+                if message not in self.warnings:
+                    self.warnings.append(message)
+                return None
             counted.append((card, draw))
             spec = ChooseCardSpec(
                 prompt, answer, choices[0], choices[1], category, direction, card_key,
@@ -772,18 +876,31 @@ class Session:
             return Presentation("write", spec, (card.key,), warnings)
         if exercise.name == "connect":
             return self._connect_presentation(
-                exercise, draw, prompt, answer, warnings, counted, remaining
+                exercise, draw, warnings, counted, remaining,
             )
         return None
 
     def _choices(self, exercise: ExerciseSettings, card: CardRecord,
                  direction: str, answer: str) -> tuple[tuple[str, ...], int] | None:
+        candidates = [
+            other for other in self.config.cards.values()
+            if other.key != card.key and self.config.categories[other.category].enabled
+        ]
+        source = self.choose_distractor_source
+        if source == "score_filter":
+            low, high = exercise.other_score
+            candidates = [other for other in candidates if low <= other.score <= high]
+        elif source == "current_category":
+            candidates = [other for other in candidates if other.category == card.category]
+        elif source == "score_band":
+            candidates = [
+                other for other in candidates if abs(other.score - card.score) <= 10
+            ]
         others = [
             _normalize_spaces(
                 other.back.text if direction == "normal" else other.front.text
             )
-            for other in self.config.cards.values()
-            if other.key != card.key and self.config.categories[other.category].enabled
+            for other in candidates
         ]
         distractors = list(dict.fromkeys(text for text in others if text and text != answer))
         self.rng.shuffle(distractors)
@@ -793,7 +910,6 @@ class Session:
         return tuple(choices), choices.index(answer)
 
     def _connect_presentation(self, exercise: ExerciseSettings, draw: _Draw,
-                              prompt: FaceSpec, answer: FaceSpec,
                               warnings: tuple[str, ...],
                               counted: list[tuple[CardRecord, _Draw]],
                               allowance: int | None = None) -> Presentation | None:
@@ -827,15 +943,15 @@ class Session:
             if card is None:
                 continue
             faces = self._faces(card, item.direction, f"{card.category}/{card.key}")
-            pair_prompt = self._filter_face(faces[0], exercise.prompt_type)
-            pair_answer = self._filter_face(faces[1], exercise.answer_prompt)
+            pair_prompt = self._filter_face(faces[0], item.prompt_modes)
+            pair_answer = self._filter_face(faces[1], item.answer_modes)
             pairs.append(ConnectPairSpec(
                 pair_prompt, pair_answer, card.category, item.direction, card.key,
             ))
             used_cards.append((card, item))
             if index:
                 all_warnings.extend(self._wanted_warnings(
-                    faces[2], exercise.prompt_type, exercise.answer_prompt,
+                    faces[2], item.prompt_modes, item.answer_modes,
                 ))
         if len(pairs) < 2:
             return None
@@ -874,23 +990,63 @@ class Session:
                 if card is not None:
                     self._count_direction(card, direction)
 
-    def record(self, presentation: Presentation, grade: str) -> None:
-        """Apply one result to every card used by ``presentation`` and save."""
-        if grade not in self.score_deltas:
-            raise ValueError(f"unknown grade {grade!r}")
-        delta = self.score_deltas[grade]
+    def _apply_grades(self, grades: dict[str, str]) -> None:
+        """Apply one grade per card and save the deck once."""
+        if any(grade not in self.score_deltas for grade in grades.values()):
+            raise ValueError("unknown grade in result")
         stamp = (
             datetime.now(timezone.utc).replace(microsecond=0)
             .isoformat().replace("+00:00", "Z")
         )
-        for card_id in presentation.card_ids:
+        for card_id, grade in grades.items():
             card = self.config.card(card_id)
             if card is None:
                 continue
+            delta = self.score_deltas[grade]
             card.data["score"] = max(0, min(100, card.score + delta))
             card.data[grade] = card.count(grade) + 1
             card.data["last-reviewed"] = stamp
         save_config(self.config)
+
+    def record(self, presentation: Presentation, grade: str) -> None:
+        """Apply one result to every card used by ``presentation`` and save."""
+        self._apply_grades({card_id: grade for card_id in presentation.card_ids})
+
+    def record_connect(self, presentation: Presentation,
+                       results: dict[str, bool]) -> None:
+        """Grade a Connect presentation using the configured scoring mode."""
+        card_ids = list(presentation.card_ids)
+        correct = {card_id: bool(results.get(card_id, False)) for card_id in card_ids}
+        mode = self.settings.exercises["connect"].connect_scoring
+        if mode == "all_or_nothing":
+            grade = "easy" if all(correct.values()) else "impossible"
+            self.record(presentation, grade)
+            return
+        if mode == "per_pair":
+            grades = {
+                card_id: "easy" if correct[card_id] else "impossible"
+                for card_id in card_ids
+            }
+        elif mode == "penalty_only":
+            grades = {
+                card_id: "easy" if correct[card_id] else "impossible"
+                for card_id in card_ids
+            }
+        else:  # partial_credit
+            fraction = sum(correct.values()) / len(card_ids) if card_ids else 0
+            if fraction == 1:
+                grade = "easy"
+            elif fraction >= 0.8:
+                grade = "light"
+            elif fraction >= 0.6:
+                grade = "medium"
+            elif fraction >= 0.4:
+                grade = "hard"
+            else:
+                grade = "impossible"
+            self.record(presentation, grade)
+            return
+        self._apply_grades(grades)
 
     def record_correct(self, presentation: Presentation, correct: bool) -> None:
         """Record a binary result using the initial Easy/Impossible rule."""

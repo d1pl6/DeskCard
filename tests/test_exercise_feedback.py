@@ -159,6 +159,37 @@ class ExerciseFeedbackTests(unittest.TestCase):
                         root.after_cancel(app._resize_job)
                     root.destroy()
 
+    def test_connect_results_keep_every_pair_with_repeated_ids(self):
+        import tkinter as tk
+
+        root = tk.Tk()
+        root.withdraw()
+        received = []
+        try:
+            card = ConnectCard([
+                ConnectPair("One", answer="Uno", card_id="same"),
+                ConnectPair("Two", answer="Dos", card_id="same"),
+                ConnectPair("Three", answer="Tres", card_id=""),
+                ConnectPair("Four", answer="Cuatro", card_id=""),
+            ])
+            app = ConnectApplication(
+                root, card=card,
+                on_result=lambda correct, results=None: received.append(
+                    (correct, results)),
+            )
+            root.update()
+            app.left_order = list(range(len(card.pairs)))
+            app.right_order = list(range(len(card.pairs)))
+            for left in range(len(card.pairs)):
+                app._pair(left, left)
+            app._confirm()
+            self.assertTrue(app.reveal_correct)
+            self.assertEqual(app.correct_count, len(card.pairs))
+            self.assertEqual(len(received[0][1]), len(card.pairs))
+            self.assertTrue(all(received[0][1].values()))
+        finally:
+            root.destroy()
+
     def test_choose_retry_restores_choice_scroll(self):
         import tkinter as tk
 

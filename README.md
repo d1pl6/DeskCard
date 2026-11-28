@@ -77,12 +77,14 @@ Pick the answer from the choices, then click **Confirm** (or press Enter).
 Connect left side with right one, then click **Confirm** (or press Enter).
 
 - At least 2 connections are required.
+- "Scoring mode" chooses how pairs affect scores: all or nothing, per pair, partial credit, or penalty only.
 
 ### Write
 Write answer, then click **Confirm** (or press Enter).
 
 - An empty answer counts as wrong.
 - "Answer content" controls what appears after you answer.
+- "Answer matching" controls how strictly your typing is graded: exact string, relaxed case with strict diacritics, or ignoring diacritics.
 
 ## Global settings
 - Delay {T} - Wait before each batch, including the first, e.g. 30s, 1m30s, 3h.
@@ -96,7 +98,7 @@ Write answer, then click **Confirm** (or press Enter).
 - `Always on top during exercises` - Exercise window stays on top of other windows.
 
 - Other:
-    - **Exercise**: `Exercise window opacity`; `Show "Skip" / "Quit"`; `Confirm on quit/reset`; `Show "time passed: "`; `Show "cards in batch: "`; `Show "session batches: "`; `Position` (for the session status row).
+    - **Exercise**: `Exercise window opacity`; `Show "Skip" / "Quit"`; `Confirm on quit/reset`; `Randomize exercises`; `Randomize prompt content`; `Randomize answer content`; `Choose distractor source`; `Increase direction counter in normal/reverse modes`; `Increase direction counter in Random mode`; `Show "time passed: "`; `Show "cards in batch: "`; `Show "session batches: "`; `Position` (for the session status row).
     - **Window**: `Remember window geometry`; `Remember window position / monitor`.
     - **Startup**: `Auto-load last deck on startup`; `Auto-load last settings file on startup`; `Default global settings` (Delay, Batches, Cards, Jitter).
     - **Images**: `Image display mode` (fit/stretch/original); `Max image size`; `Font scale`.

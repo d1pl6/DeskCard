@@ -124,6 +124,7 @@ class SessionRunner:
         self.cards_shown += len(presentation.card_ids)
         title = f"DeskCard - {exercise.title()}"
         listens = self.session.settings.exercises[exercise].prompt_listens
+        answer_match = self.session.settings.exercises[exercise].answer_match
         quit_callback = self._blocked_quit if self.restrict_close else self.request_quit
         if exercise == "anki":
             self._open(title, lambda window: AnkiApplication(
@@ -158,7 +159,7 @@ class SessionRunner:
         elif exercise == "write":
             self._open(title, lambda window: WriteApplication(
                 window,
-                card=self._write_card(presentation),
+                card=self._write_card(presentation, answer_match),
                 warnings=presentation.warnings,
                 prompt_listens=listens,
                 on_result=self._on_result,
@@ -232,6 +233,7 @@ class SessionRunner:
                 pair.prompt.text or "", pair.prompt.sub or "",
                 pair.answer.text or "", pair.answer.sub or "",
                 category=pair.category, direction=pair.direction,
+                card_id=pair.card_id,
                 prompt_audio=pair.prompt.audio, answer_audio=pair.answer.audio,
                 prompt_image=pair.prompt.image, answer_image=pair.answer.image,
             )
@@ -240,7 +242,7 @@ class SessionRunner:
         return ConnectCard(pairs)
 
     @staticmethod
-    def _write_card(presentation):
+    def _write_card(presentation, answer_match="exact"):
         spec = presentation.spec
         return WriteCard(
             spec.prompt.text or "", spec.prompt.sub or "",
@@ -249,6 +251,7 @@ class SessionRunner:
             card_id=spec.card_id,
             prompt_audio=spec.prompt.audio, answer_audio=spec.answer.audio,
             prompt_image=spec.prompt.image, answer_image=spec.answer.image,
+            answer_match=answer_match,
         )
 
     # -- results ------------------------------------------------------------
@@ -265,8 +268,8 @@ class SessionRunner:
             self._report_error(error)
         self._finalize()
 
-    def _on_result(self, correct):
-        """Handle a binary result from Choose, Connect or Write."""
+    def _on_result(self, correct, pair_results=None):
+        """Handle a result from Choose, Connect or Write."""
         presentation = self.current
         if presentation is None:
             self._advance()
@@ -276,14 +279,28 @@ class SessionRunner:
         self.attempts += 1
 
         if correct:
-            self._record_binary(True)
+            self._record_result(True, pair_results)
             self._finalize()
             return
         if settings.other_repeat or self.attempts < settings.other_attempts:
             self._retry()
             return
-        self._record_binary(False)
+        self._record_result(False, pair_results)
         self._finalize()
+
+    def _record_result(self, correct, pair_results=None):
+        if self.current is not None and self.current.exercise == "connect":
+            if pair_results is not None:
+                self._record_connect(pair_results)
+                return
+        self._record_binary(correct)
+
+    def _record_connect(self, pair_results):
+        self._commit_visible()
+        try:
+            self.session.record_connect(self.current, pair_results)
+        except (ConfigError, OSError) as error:
+            self._report_error(error)
 
     def _record_binary(self, correct):
         self._commit_visible()

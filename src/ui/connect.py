@@ -65,7 +65,7 @@ class ConnectPair:
     """One matched pair: a prompt side and an answer side."""
 
     def __init__(self, prompt, prompt_sub="", answer="", answer_sub="",
-                 category="greetings", direction="normal",
+                 category="greetings", direction="normal", card_id="",
                  prompt_audio=None, answer_audio=None,
                  prompt_image=None, answer_image=None):
         self.prompt = prompt
@@ -74,6 +74,7 @@ class ConnectPair:
         self.answer_sub = answer_sub
         self.category = category
         self.direction = direction
+        self.card_id = card_id
         self.prompt_audio = prompt_audio
         self.answer_audio = answer_audio
         self.prompt_image = prompt_image
@@ -214,7 +215,7 @@ class Application:
         self.warnings = tuple(warnings)
         self.locked = False
         self._freeze_message = ""
-        self._on_result = on_result or (lambda _correct: self._continue())
+        self._on_result = on_result or (lambda _correct, _results=None: self._continue())
         self._on_skip = on_skip or (lambda: self._continue())
         self._on_quit = on_quit or (lambda: self.root.destroy())
         self.left_selected = None
@@ -337,15 +338,20 @@ class Application:
         n = len(self.card.pairs)
         if len(self.pairs) != n:
             return
-        self.correct_count = sum(
-            1 for left, right in self.pairs.items()
-            if self.left_order[left] == self.right_order[right]
-        )
+        outcomes = [self._pair_correct(left) for left in range(n)]
+        results = {}
+        for left, correct in enumerate(outcomes):
+            pair = self.card.pairs[self.left_order[left]]
+            key = pair.card_id or f"pair-{left}"
+            if key in results:
+                key = f"{key}-{left}"
+            results[key] = correct
+        self.correct_count = sum(outcomes)
         self.reveal_correct = self.correct_count == n
         self.revealed = True
         self.locked = True
         self._sync_state()
-        self._on_result(self.reveal_correct)
+        self._on_result(self.reveal_correct, results)
 
     def _continue(self):
         self._reset()

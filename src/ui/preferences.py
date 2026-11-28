@@ -7,8 +7,9 @@ from tkinter import messagebox, ttk
 
 try:
     from ..app_preferences import (
-        DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS, GRADES, IMAGE_DISPLAY_MODES,
-        STATUS_POSITIONS, clear_remembered_files, load_preferences,
+        CHOICE_DISTRACTOR_SOURCES, DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
+        GRADES, IMAGE_DISPLAY_MODES, STATUS_POSITIONS,
+        clear_remembered_files, load_preferences,
         save_preferences,
     )
     from ..errors import SettingsError
@@ -20,8 +21,9 @@ try:
     from .helpers.tooltips import APP_SETTING_TOOLTIPS, add_tooltip
 except ImportError:  # started as a script from src/ui
     from app_preferences import (
-        DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS, GRADES, IMAGE_DISPLAY_MODES,
-        STATUS_POSITIONS, clear_remembered_files, load_preferences,
+        CHOICE_DISTRACTOR_SOURCES, DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
+        GRADES, IMAGE_DISPLAY_MODES, STATUS_POSITIONS,
+        clear_remembered_files, load_preferences,
         save_preferences,
     )
     from src.errors import SettingsError
@@ -31,6 +33,14 @@ except ImportError:  # started as a script from src/ui
         THEME_FONT, THEME_FONT_BOLD, THEME_FONT_SMALL, apply_theme, ui,
     )
     from helpers.tooltips import APP_SETTING_TOOLTIPS, add_tooltip
+
+
+DISTRACTOR_SOURCE_LABELS = {
+    "deck_wide": "Deck-wide sourcing",
+    "score_filter": "Cards matching the exercise score filter",
+    "current_category": "Current category",
+    "score_band": "Score band around the correct card (+/-10)",
+}
 
 
 def show_preferences(parent, preferences=None, path=None, persist=True):
@@ -67,7 +77,16 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     max_height = tk.StringVar(value=str(preferences["max_image_height"]))
     font_scale = tk.IntVar(value=preferences["font_scale"])
     debug_log = tk.IntVar(value=int(preferences["enable_debug_log"]))
+    randomize_exercises = tk.IntVar(value=int(preferences["randomize_exercises"]))
+    randomize_prompt_content = tk.IntVar(
+        value=int(preferences["randomize_prompt_content"]))
+    randomize_answer_content = tk.IntVar(
+        value=int(preferences["randomize_answer_content"]))
+    distractor_source = tk.StringVar(
+        value=preferences["choose_distractor_source"])
     count_all_directions = tk.IntVar(value=int(preferences["count_all_directions"]))
+    count_random_direction = tk.IntVar(
+        value=int(preferences["count_random_direction"]))
     default_global_vars = {
         key: tk.StringVar(value=preferences["default_global_settings"][key])
         for key in ("delay", "session", "batch", "jitter")
@@ -150,30 +169,53 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
                        variable=confirm_quit_reset, **check_options),
         "confirm_quit_reset").grid(
         row=3, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(exercise, text="Randomize exercises",
+                       variable=randomize_exercises, **check_options),
+        "randomize_exercises").grid(
+        row=4, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(exercise, text="Randomize prompt content",
+                       variable=randomize_prompt_content, **check_options),
+        "randomize_prompt_content").grid(
+        row=5, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(exercise, text="Randomize answer content",
+                       variable=randomize_answer_content, **check_options),
+        "randomize_answer_content").grid(
+        row=6, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Label(exercise, text="Choose distractor source", font=THEME_FONT,
+                 bg=THEME_BG, fg=THEME_FG_DIM),
+        "choose_distractor_source").grid(
+        row=7, column=0, sticky="w", pady=ui((6, 0)))
+    source_menu = tk.OptionMenu(
+        exercise, distractor_source, *CHOICE_DISTRACTOR_SOURCES)
+    for index, key in enumerate(CHOICE_DISTRACTOR_SOURCES):
+        source_menu["menu"].entryconfigure(
+            index, label=DISTRACTOR_SOURCE_LABELS[key])
+    tip(source_menu, "choose_distractor_source").grid(
+        row=7, column=1, sticky="e", pady=ui((6, 0)))
 
     tk.Label(exercise, text="Session status", font=THEME_FONT_BOLD,
              bg=THEME_BG, fg=THEME_FG).grid(
-        row=4, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
+        row=8, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
     tip(tk.Checkbutton(exercise, text="Show \"time passed: \"",
                        variable=show_time_passed, **check_options),
         "show_time_passed").grid(
-        row=5, column=0, columnspan=2, sticky="ew", pady=ui(2))
+        row=9, column=0, columnspan=2, sticky="ew", pady=ui(2))
     tip(tk.Checkbutton(exercise, text="Show \"cards in batch: \"",
                        variable=show_cards_in_batch, **check_options),
         "show_cards_in_batch").grid(
-        row=6, column=0, columnspan=2, sticky="ew", pady=ui(2))
+        row=10, column=0, columnspan=2, sticky="ew", pady=ui(2))
     tip(tk.Checkbutton(exercise, text="Show \"session batches: \"",
                        variable=show_session_batches, **check_options),
         "show_session_batches").grid(
-        row=7, column=0, columnspan=2, sticky="ew", pady=ui(2))
+        row=11, column=0, columnspan=2, sticky="ew", pady=ui(2))
     tip(tk.Label(exercise, text="Position", font=THEME_FONT,
                  bg=THEME_BG, fg=THEME_FG_DIM), "status_position").grid(
-        row=8, column=0, sticky="w", pady=ui((6, 0)))
+        row=12, column=0, sticky="w", pady=ui((6, 0)))
     tip(tk.OptionMenu(exercise, status_position, *STATUS_POSITIONS),
-        "status_position").grid(row=8, column=1, sticky="e", pady=ui((6, 0)))
+        "status_position").grid(row=12, column=1, sticky="e", pady=ui((6, 0)))
 
     score_frame = tk.Frame(exercise, bg=THEME_BG)
-    score_frame.grid(row=9, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
+    score_frame.grid(row=13, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
     tk.Label(score_frame, text="Score change", font=THEME_FONT_BOLD,
              bg=THEME_BG, fg=THEME_FG).grid(
         row=0, column=0, columnspan=len(GRADES), sticky="w")
@@ -295,6 +337,11 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         variable=count_all_directions, **check_options),
         "count_all_directions").grid(
         row=1, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(
+        advanced, text="Increase direction counter in Random mode",
+        variable=count_random_direction, **check_options),
+        "count_random_direction").grid(
+        row=2, column=0, columnspan=2, sticky="ew", pady=ui(4))
 
     for body, canvas in (
         (exercise, exercise_canvas), (window_tab, window_canvas),
@@ -325,7 +372,12 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         max_height.set(str(DEFAULT_PREFERENCES["max_image_height"]))
         font_scale.set(DEFAULT_PREFERENCES["font_scale"])
         debug_log.set(int(DEFAULT_PREFERENCES["enable_debug_log"]))
+        randomize_exercises.set(int(DEFAULT_PREFERENCES["randomize_exercises"]))
+        randomize_prompt_content.set(int(DEFAULT_PREFERENCES["randomize_prompt_content"]))
+        randomize_answer_content.set(int(DEFAULT_PREFERENCES["randomize_answer_content"]))
+        distractor_source.set(DEFAULT_PREFERENCES["choose_distractor_source"])
         count_all_directions.set(int(DEFAULT_PREFERENCES["count_all_directions"]))
+        count_random_direction.set(int(DEFAULT_PREFERENCES["count_random_direction"]))
         for key, variable in default_global_vars.items():
             variable.set(DEFAULT_PREFERENCES["default_global_settings"][key])
         for grade in GRADES:
@@ -369,7 +421,16 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         except (tk.TclError, ValueError):
             preferences["font_scale"] = 100
         preferences["enable_debug_log"] = bool(debug_log.get())
+        preferences["randomize_exercises"] = bool(randomize_exercises.get())
+        preferences["randomize_prompt_content"] = bool(randomize_prompt_content.get())
+        preferences["randomize_answer_content"] = bool(randomize_answer_content.get())
+        distractor_value = distractor_source.get()
+        preferences["choose_distractor_source"] = (
+            distractor_value if distractor_value in CHOICE_DISTRACTOR_SOURCES
+            else DEFAULT_PREFERENCES["choose_distractor_source"]
+        )
         preferences["count_all_directions"] = bool(count_all_directions.get())
+        preferences["count_random_direction"] = bool(count_random_direction.get())
         preferences["default_global_settings"] = defaults
         for grade, variable in score_vars.items():
             try:

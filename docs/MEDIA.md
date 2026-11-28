@@ -20,6 +20,12 @@ Content modes select and filter at the same time:
   requested parts that exist and shows a footer warning naming the missing ones.
   If none exist, the card is skipped.
 - Extra parts present on the card are not rendered unless requested.
+- With "Randomize prompt content" or "Randomize answer content" on, one of the
+  checked modes the card can render is chosen for each card instead of
+  combining all of them; a card with no usable checked mode is skipped. Choose
+  and Write only choose modes that include text. The choice is made when the
+  pool is built and reused for every rendering of that card, including Connect
+  pairs.
 - A missing media file counts as missing content. Media paths are resolved
   against the deck file's directory; see `docs/DECK_FORMAT.md`.
 

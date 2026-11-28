@@ -1,16 +1,18 @@
-"""Write exercise: type the exact answer, then reveal the result.
+"""Write exercise: type the answer, then reveal the result.
 
 Run it:
 
     python src/ui/write.py
 
-The initial release uses exact matching, including capitalization. Prompt and
-answer audio use pygame; images are shown with Pillow when available.
+Answers are graded with the mode selected in the Write settings: relaxed case,
+exact string, or ignoring diacritics. Prompt and answer audio use pygame;
+images are shown with Pillow when available.
 """
 
 import tkinter as tk
 
 try:  # imported as ui.write
+    from ..session import matches_answer
     from .helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
@@ -19,6 +21,11 @@ try:  # imported as ui.write
     )
     from .media import image_frame, play_audio, stop_audio
 except ImportError:  # started as a script: python src/ui/write.py
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from src.session import matches_answer
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
@@ -57,7 +64,7 @@ class WriteCard:
     def __init__(self, prompt, prompt_sub="", answer="", answer_sub="",
                  category="greetings", direction="normal", card_id="",
                  prompt_audio=None, answer_audio=None,
-                 prompt_image=None, answer_image=None):
+                 prompt_image=None, answer_image=None, answer_match="exact"):
         self.prompt = prompt
         self.prompt_sub = prompt_sub
         self.answer = answer
@@ -69,6 +76,7 @@ class WriteCard:
         self.answer_audio = answer_audio
         self.prompt_image = prompt_image
         self.answer_image = answer_image
+        self.answer_match = answer_match
 
 
 DEFAULT_CARD = WriteCard(
@@ -97,7 +105,7 @@ def flat_button(parent, text, command=None, kind="dark", small=False, **kw):
 
 
 class Application:
-    """Prompt, a text entry, and the exact-match result sheet."""
+    """Prompt, a text entry, and the configured-match result sheet."""
 
     def __init__(self, root, card=None, on_result=None, on_skip=None,
                  on_quit=None, warnings=(), prompt_listens=0):
@@ -177,7 +185,9 @@ class Application:
         if self.locked or not typed:
             return
         self.typed = typed
-        self.reveal_correct = typed == self.card.answer
+        self.reveal_correct = matches_answer(
+            self.card.answer, typed, self.card.answer_match,
+        )
         self.revealed = True
         self.locked = True
         self._sync_state()

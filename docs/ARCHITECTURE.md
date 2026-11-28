@@ -78,13 +78,20 @@ fallback.
 - Direction is `normal`, `reverse` or `random`. In `random`, equal counters give
   a 50/50 choice; otherwise a zero counter is excluded and the smaller counter
   wins (`1/2` → normal, `2/1` → reverse). `normal=50, reverse=0` therefore
-  forces normal. Counters increment only for cards that reach a presentation;
-  forced modes count too when the "Increase direction counter in
-  normal/reverse modes" preference is on.
-- Content modes filter both selection and rendering. A single mode requires
-  that medium; a combined mode needs at least one requested part and reports
-  the missing ones as warnings. Choose and Write additionally need text in
-  `answer_prompt`. A missing media file counts as missing content.
+  forces normal. Counters increment only for cards that reach a presentation.
+  Forced directions count when "Increase direction counter in normal/reverse
+  modes" is on; `random` counts when "Increase direction counter in Random
+  mode" is on.
+- Enabled exercises run in Anki → Choose → Connect → Write order unless
+  "Randomize exercises" is on, which shuffles them once per session.
+- Content modes filter both selection and rendering. When "Randomize prompt
+  content" or "Randomize answer content" is on, one checked mode the card can
+  render is picked per card instead of rendering all checked modes together;
+  modes whose medium is absent are not candidates. A card with no usable
+  checked mode is skipped. A single mode requires that medium; a combined mode
+  needs at least one requested part and reports the missing ones as warnings.
+  Choose and Write only pick text-capable answer modes and skip cards without
+  a text answer. A missing media file counts as missing content.
 - Choose needs at least two distinct answer texts and Connect at least two
   cards; otherwise that exercise is skipped with a warning.
 - A delay comes before the first card and before every new batch. Jitter
@@ -98,9 +105,9 @@ fallback.
 - `Session.record()` applies **one** delta per card, clamps the score to 0–100,
   increments that grade's counter, writes a UTC `last-reviewed` stamp and saves
   the deck. Custom deltas come from app preferences.
-- Choose, Connect and Write report binary results: correct = Easy (+10), wrong
-  = Impossible (-5). Partial success (three of four pairs, one wrong character)
-  counts as wrong.
+- Choose and Write report binary results: correct = Easy (+10), wrong =
+  Impossible (-5). Connect reports per-pair correctness; `Session.record_connect()`
+  applies the configured `connect_scoring` mode.
 - Wrong answers retry without a score change until Max attempts is exhausted.
   With Repeat until correct on, retries continue indefinitely and no -5 is
   applied.
@@ -132,15 +139,17 @@ fallback.
   configurable. With `Show Sub = after`, a prompt-side sub appears only after
   reveal; an answer-side sub appears with the answer, because the answer itself
   is already post-reveal.
-- **Choose**: prompt above, choices below. Distractors are the answer texts of
-  other enabled cards; the correct answer is shuffled in.
-- **Connect**: 2–10 pairs from the pool. All pairs correct applies Easy to every
-  card used in that round; any pair wrong applies Impossible to every card used.
-  The delta is applied once per card, not per pair. There is no user-facing
-  scoring-mode setting.
-- **Write**: exact string equality, including capitalization. Wrong-character
-  and wrong-word highlighting is visual feedback only (word mode takes visual
-  precedence when both are on); grading stays exact.
+- **Choose**: prompt above, choices below. Distractors come from the answer
+  texts of other enabled cards according to the `choose_distractor_source`
+  preference, then the correct answer is shuffled in. Too few distractors skips
+  the card with a warning.
+- **Connect**: 2–10 pairs from the pool. The screen reports which pairs were
+  correct; the engine applies `all_or_nothing`, `per_pair`, `partial_credit` or
+  `penalty_only`. Per-pair modes grade each card once, by its own pair.
+- **Write**: matching depends on `answer_match`. `exact` requires byte-for-byte
+  equality; `relaxed` trims spaces and ignores capitalization but keeps
+  diacritics strict; `ignore_diacritics` also removes combining marks. The
+  answer sheet shows what was typed and the expected text.
 
 ## Extension points
 

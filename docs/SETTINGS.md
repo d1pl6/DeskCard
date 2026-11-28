@@ -52,6 +52,8 @@ message.
 | `answer_choices` | `5` | Minimum 2. |
 | `answer_connections` | `5` | 2–10. |
 | `answer_time` | `0` | Answer time limit; `0`/empty = no limit. |
+| `answer_match` | `exact` | Write matching: `relaxed` (trim + case-insensitive, diacritics strict), `exact`, or `ignore_diacritics`. |
+| `connect_scoring` | `per_pair` | Connect grading: `all_or_nothing`, `per_pair`, `partial_credit`, or `penalty_only`. |
 | `other_direction` | `normal` | `normal`, `reverse`, `random`. |
 | `other_score` | `0-99` | Card-selection filter, not points. |
 | `random_score` | `10` | Adds `0..N` to the ordering score; `0` = exact lowest-score order. Max 100. |
@@ -62,6 +64,15 @@ message.
 Content modes: `text_only`, `audio_only`, `image_only`, `text_audio`,
 `text_image`, `audio_image`, `all`. See `docs/MEDIA.md` for selection and
 rendering rules.
+
+Connect scoring modes:
+
+- `all_or_nothing` — any wrong pair makes every card Impossible; all correct
+  makes every card Easy.
+- `per_pair` — correct pairs get Easy and wrong pairs get Impossible.
+- `partial_credit` — the whole group gets one grade by percentage correct:
+  100% Easy, ≥80% Light, ≥60% Medium, ≥40% Hard, otherwise Impossible.
+- `penalty_only` — wrong pairs get Impossible; correct pairs get Easy.
 
 ### Value syntax
 
@@ -125,7 +136,12 @@ scale and debug-log toggle take effect when Save is pressed.
 | Max image size | `0` × `0` | Width/height cap; `0` = no cap. Can only shrink a screen's slot. |
 | Font scale | 100% | 50–200%; scales fonts, padding, wrapping, slider lengths and window sizing. Saved changes apply immediately in already-open windows. |
 | Enable debug log | off | Appends to `debug.log` beside `preferences.json`, rotating after ~1 MB. |
-| Increase direction counter in normal/reverse modes | on | Otherwise only `random` increments the counters. |
+| Randomize exercises | on | Shuffle the enabled exercise order each session instead of Anki → Choose → Connect → Write. |
+| Randomize prompt content | on | Pick one checked Prompt content mode per card instead of showing all checked modes together. |
+| Randomize answer content | on | Pick one checked Answer content mode per card instead of showing all checked modes together. |
+| Choose distractor source | `current_category` | `deck_wide`, `score_filter`, `current_category` or `score_band` (±10 points). |
+| Increase direction counter in normal/reverse modes | on | Applies to forced `normal`/`reverse` directions; Random has its own toggle. |
+| Increase direction counter in Random mode | on | Turn off to leave both counters unchanged when Direction is `random`. |
 | Default global settings | `1m` / `""` / `1` / `0` | Initial Delay, Batches, Cards and Jitter, validated with the same parser as settings files. |
 | Score change | -5 / 0 / +2 / +5 / +10 | Per-grade deltas shown on Anki's grade buttons. |
 | Remembered files | empty | Last deck, last settings file and up to 10 recent decks, shown and clearable in Preferences. The main window offers the recent decks as a read-only drop-down that loads the selected one. |

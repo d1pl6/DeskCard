@@ -37,6 +37,9 @@ PREFERENCES_PATH = DEFAULT_PREFERENCES_PATH
 GRADES = ("impossible", "hard", "medium", "light", "easy")
 STATUS_POSITIONS = ("top", "bottom")
 IMAGE_DISPLAY_MODES = ("fit", "stretch", "original")
+CHOICE_DISTRACTOR_SOURCES = (
+    "deck_wide", "score_filter", "current_category", "score_band",
+)
 
 DEFAULT_SCORE_DELTAS = {
     "impossible": -5,
@@ -67,7 +70,12 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
     "max_image_height": 0,
     "font_scale": 100,
     "enable_debug_log": False,
+    "randomize_exercises": True,
+    "randomize_prompt_content": True,
+    "randomize_answer_content": True,
+    "choose_distractor_source": "current_category",
     "count_all_directions": True,
+    "count_random_direction": True,
     "default_global_settings": {
         "delay": "1m", "session": "", "batch": "1", "jitter": "0",
     },
@@ -123,7 +131,9 @@ def load_preferences(path: str | Path | None = None) -> dict[str, Any]:
         "remember_geometry", "remember_position",
         "exercise_always_on_top", "auto_load_last_deck",
         "auto_load_last_settings", "enable_debug_log",
-        "count_all_directions",
+        "randomize_exercises", "randomize_prompt_content",
+        "randomize_answer_content", "count_all_directions",
+        "count_random_direction",
     ):
         value = data.get(key)
         if isinstance(value, bool):
@@ -131,6 +141,8 @@ def load_preferences(path: str | Path | None = None) -> dict[str, Any]:
 
     if data.get("status_position") in STATUS_POSITIONS:
         result["status_position"] = data["status_position"]
+    if data.get("choose_distractor_source") in CHOICE_DISTRACTOR_SOURCES:
+        result["choose_distractor_source"] = data["choose_distractor_source"]
 
     for key in ("last_deck", "last_settings"):
         value = data.get(key)

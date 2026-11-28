@@ -37,7 +37,12 @@ class AppPreferencesTests(unittest.TestCase):
             self.assertEqual(prefs["max_image_height"], 0)
             self.assertEqual(prefs["font_scale"], 100)
             self.assertFalse(prefs["enable_debug_log"])
+            self.assertTrue(prefs["randomize_exercises"])
+            self.assertTrue(prefs["randomize_prompt_content"])
+            self.assertTrue(prefs["randomize_answer_content"])
+            self.assertEqual(prefs["choose_distractor_source"], "current_category")
             self.assertTrue(prefs["count_all_directions"])
+            self.assertTrue(prefs["count_random_direction"])
             self.assertEqual(
                 prefs["default_global_settings"],
                 {"delay": "1m", "session": "", "batch": "1", "jitter": "0"},
@@ -81,6 +86,7 @@ class AppPreferencesTests(unittest.TestCase):
                 "max_image_width": 9999,
                 "max_image_height": -5,
                 "font_scale": 999,
+                "choose_distractor_source": "score_band",
             })
             app_preferences.save_preferences(prefs, path)
             loaded = app_preferences.load_preferences(path)
@@ -93,6 +99,7 @@ class AppPreferencesTests(unittest.TestCase):
             self.assertEqual(loaded["max_image_width"], 4096)
             self.assertEqual(loaded["max_image_height"], 0)
             self.assertEqual(loaded["font_scale"], 200)
+            self.assertEqual(loaded["choose_distractor_source"], "score_band")
             app_preferences.clear_remembered_files(loaded)
             self.assertEqual(loaded["last_deck"], "")
             self.assertEqual(loaded["last_settings"], "")
@@ -536,13 +543,21 @@ class FileAndDirectionPreferenceTests(unittest.TestCase):
             path = Path(directory) / "prefs.json"
             path.write_text(json.dumps({
                 "enable_debug_log": "yes",
+                "randomize_exercises": False,
+                "randomize_prompt_content": False,
+                "randomize_answer_content": False,
                 "count_all_directions": False,
+                "count_random_direction": False,
                 "default_global_settings": {"delay": "5s", "batch": "3", "extra": "x"},
                 "recent_decks": ["a", "a", "b"] + [f"p{i}" for i in range(12)],
             }), encoding="utf-8")
             prefs = app_preferences.load_preferences(path)
             self.assertFalse(prefs["enable_debug_log"])
+            self.assertFalse(prefs["randomize_exercises"])
+            self.assertFalse(prefs["randomize_prompt_content"])
+            self.assertFalse(prefs["randomize_answer_content"])
             self.assertFalse(prefs["count_all_directions"])
+            self.assertFalse(prefs["count_random_direction"])
             self.assertEqual(prefs["default_global_settings"]["delay"], "5s")
             self.assertEqual(prefs["default_global_settings"]["batch"], "3")
             self.assertEqual(prefs["default_global_settings"]["jitter"], "0")

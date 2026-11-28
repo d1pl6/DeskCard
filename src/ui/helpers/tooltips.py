@@ -23,6 +23,11 @@ SETTING_TOOLTIPS = {
     "answer_choices": "How many options to show. Minimum 2",
     "answer_connections": "How many pairs to connect. From 2 to 10",
     "answer_time": "Time to answer before the card counts as wrong. Empty/0 = no limit",
+    "answer_match": (
+        "How Write answers are graded: relaxed case, exact string, or ignoring "
+        "diacritics."
+    ),
+    "connect_scoring": "How correct and incorrect pairs affect card scores.",
     "other_close_time": "Time the answer stays on screen after a mistake. 0 = immediate",
     "other_repeat": (
         "The card is not dismissed until the answer has no mistakes "
@@ -79,6 +84,37 @@ SETTING_TOOLTIPS = {
     "content_options": (
         "Use the corresponding field from the card. Combined modes can render "
         "several at once; missing parts produce warnings."
+    ),
+}
+
+ANSWER_MATCH_TOOLTIPS = {
+    "relaxed": (
+        "Trim spaces and ignore capitalization; typed diacritics must still "
+        "match the target (ř/ě/ů count as mistakes if omitted or changed)."
+    ),
+    "exact": (
+        "Typed answer must match the target exactly, including capitalization."
+    ),
+    "ignore_diacritics": (
+        "Trim spaces, ignore capitalization, and accept answers without "
+        "diacritics (šest = sest)."
+    ),
+}
+
+CONNECT_SCORING_TOOLTIPS = {
+    "all_or_nothing": (
+        "Any wrong pair makes all cards Impossible; all correct makes all Easy."
+    ),
+    "per_pair": (
+        "Each card is graded by its own pair: correct gets Easy, wrong gets "
+        "Impossible."
+    ),
+    "partial_credit": (
+        "Grade the whole group by percentage correct: 100% Easy, at least 80% "
+        "Light, 60% Medium, 40% Hard, otherwise Impossible."
+    ),
+    "penalty_only": (
+        "Wrong pairs get Impossible; correct pairs get Easy."
     ),
 }
 
@@ -167,9 +203,30 @@ APP_SETTING_TOOLTIPS = {
         "Append load, save, and session diagnostics to debug.log beside the "
         "preferences file. The log rotates after about 1 MB."
     ),
+    "randomize_exercises": (
+        "Run the enabled exercises in a random order each session instead of "
+        "always Anki, then Choose, then Connect, then Write."
+    ),
+    "randomize_prompt_content": (
+        "Pick one of the checked Prompt content modes at random for each card "
+        "instead of showing every checked mode together."
+    ),
+    "randomize_answer_content": (
+        "Pick one of the checked Answer content modes at random for each card "
+        "instead of showing every checked mode together."
+    ),
+    "choose_distractor_source": (
+        "Where Choose gets wrong answers: deck-wide, only cards matching the "
+        "exercise's Score filter, only the current category, or cards within "
+        "10 score points of the correct card."
+    ),
     "count_all_directions": (
         "Count a card's normal or reverse direction even when that direction "
-        "is forced by settings, not only in Random mode."
+        "is forced by settings. Random-mode counting has its own preference."
+    ),
+    "count_random_direction": (
+        "Increase the chosen normal or reverse counter when Direction is Random. "
+        "Turn off to leave both counters unchanged in Random mode."
     ),
     "preferences_save": "Save these preferences and close the dialog.",
     "preferences_cancel": "Close the dialog without saving changes.",
@@ -220,6 +277,10 @@ def tooltip_for_option(block_key, option_key):
     if block_key in ("prompt_type", "answer_prompt") and option_key in (
             "text_only", "audio_only", "image_only"):
         return SETTING_TOOLTIPS["content_options"]
+    if block_key == "answer_match":
+        return ANSWER_MATCH_TOOLTIPS.get(option_key)
+    if block_key == "connect_scoring":
+        return CONNECT_SCORING_TOOLTIPS.get(option_key)
     return None
 
 
