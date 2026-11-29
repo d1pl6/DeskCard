@@ -22,15 +22,23 @@ try:  # imported as ui.choose
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from .media import image_frame, play_audio, stop_audio
+    from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/choose.py
+    import sys
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    src = here.parent
+    sys.path.insert(0, str(here))
+    sys.path.insert(0, str(src))
+    sys.path.insert(0, str(src.parent))
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from media import image_frame, play_audio, stop_audio
+    from media import image_frame, play_audio
 
 
 WINDOW_SIZE = (1000, 760)
@@ -441,6 +449,7 @@ class Application:
 
     def reveal_timeout(self):
         """Show the correct answer when the answer timer expires."""
+        self._clear_answer_stage()
         self.selected = None
         self.reveal_correct = False
         self._retry_feedback = False

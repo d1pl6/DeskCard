@@ -18,15 +18,23 @@ try:  # imported as ui.connect
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from .media import image_frame, play_audio, stop_audio
+    from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/connect.py
+    import sys
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    src = here.parent
+    sys.path.insert(0, str(here))
+    sys.path.insert(0, str(src))
+    sys.path.insert(0, str(src.parent))
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from media import image_frame, play_audio, stop_audio
+    from media import image_frame, play_audio
 
 
 WINDOW_SIZE = (920, 740)
@@ -95,8 +103,8 @@ class ConnectCard:
 DEFAULT_CARD = ConnectCard([
     ConnectPair("Hello", "/həˈloʊ/", "Hola", "/ˈoʊlɑː/"),
     ConnectPair("Goodbye", "/ɡʊdˈbaɪ/", "Adiós", "/aˈðjos/"),
-    ConnectPair("Please", "/pliːz/", "Por favor AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP", "/poɾ faˈβoɾ/"),
-    ConnectPair("Thank you The Virus and Antidote - babynoitwontstop-ft-lambo-lawson AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP  AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP AND IT WON'T STOP BABY IT WON'T STOP", "/ˈθæŋk juː/", "Gracias", "/ˈɡɾasjas/"),
+    ConnectPair("Please", "/pliːz/", "Por favor", "/poɾ faˈβoɾ/"),
+    ConnectPair("Thank you", "/ˈθæŋk juː/", "Gracias", "/ˈɡɾasjas/"),
 ])
 
 
@@ -373,8 +381,10 @@ class Application:
         self.reverse = {}
         self.pair_color = {}
         for left in range(len(self.card.pairs)):
-            self._pair(left, self.right_order.index(left))
-        self.correct_count = len(self.card.pairs)
+            self._pair(left, self.right_order.index(self.left_order[left]))
+        self.correct_count = sum(
+            self._pair_correct(left) for left in range(len(self.card.pairs))
+        )
         self.reveal_correct = False
         self.revealed = True
         self.locked = True
@@ -599,17 +609,6 @@ class Application:
         self._quit_button = flat_button(
             actions, "Quit", command=self.on_quit, kind="danger")
         self._quit_button.pack(side="left")
-
-    def _build_body(self):
-        body = tk.Frame(self.root, bg=THEME_BG)
-        body.pack(fill="both", expand=True, padx=ui(28), pady=ui((6, 0)))
-
-        titles = tk.Frame(body, bg=THEME_BG)
-        titles.pack(fill="x", pady=ui((0, 8)))
-        tk.Label(titles, text="Prompts", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT_HINT).pack(side="left")
-        tk.Label(titles, text="Answers", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT_HINT).pack(side="right")
 
     def _build_body(self):
         body = tk.Frame(self.root, bg=THEME_BG)

@@ -178,6 +178,20 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             Session(load_config(write_deck(tempfile.mkdtemp())), data, save_categories=False)
 
+    def test_choice_counts_are_bounded(self):
+        for exercise, key, field in (
+            ("choose", "answer_choices", "answer_choices"),
+            ("connect", "answer_connections", "answer_connections"),
+        ):
+            data = settings()
+            data["exercises"][exercise] = {"settings": {key: "10"}}
+            parsed = normalize_settings(data).exercises[exercise]
+            self.assertEqual(getattr(parsed, field), 10)
+            for value in ("1", "11"):
+                data["exercises"][exercise]["settings"][key] = value
+                with self.assertRaises(SettingsError):
+                    normalize_settings(data)
+
 
 class LoaderTests(unittest.TestCase):
     def test_disabled_cards_stay_in_memory(self):
@@ -234,6 +248,43 @@ class SessionTests(unittest.TestCase):
         )
         list(session)
         self.assertEqual(session.warnings, [])
+
+    def test_connect_quota_does_not_warn_about_availability(self):
+        session = Session(
+            load_config(write_simple_deck(tempfile.mkdtemp(), 6)),
+            connect_settings(5, batch="2", session="1"),
+            rng=random.Random(1), save_categories=False,
+        )
+        groups = [event.card_ids for event in session
+                  if hasattr(event, "card_ids")]
+        self.assertEqual([len(group) for group in groups], [2])
+        self.assertEqual(session.warnings, [])
+
+    def test_commit_visible_applies_each_new_presentation(self):
+        config = load_config(write_simple_deck(tempfile.mkdtemp(), 3))
+        session = Session(
+            config, settings(), rng=random.Random(1), save_categories=False,
+            count_all_directions=True,
+        )
+        presentations = [event for event in session
+                         if hasattr(event, "card_ids")]
+        self.assertEqual(len(presentations), 3)
+        for presentation in presentations:
+            session.commit_visible([presentation])
+        session.commit_visible(presentations[:1])
+        self.assertEqual(
+            [config.card(key).normal for key in config.active_cards()], [1, 1, 1])
+
+    def test_commit_visible_without_shows_restores_baseline(self):
+        config = load_config(write_simple_deck(tempfile.mkdtemp(), 3))
+        session = Session(
+            config, settings(), rng=random.Random(1), save_categories=False,
+            count_all_directions=True,
+        )
+        list(session)
+        session.commit_visible([])
+        self.assertEqual(
+            [config.card(key).normal for key in config.active_cards()], [0, 0, 0])
 
     def test_no_break_space_is_an_ordinary_space(self):
         directory = tempfile.mkdtemp()

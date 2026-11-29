@@ -1,13 +1,18 @@
 import os
+import tempfile
 import unittest
+from pathlib import Path
 
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
+from src.errors import ConfigError  # noqa: E402
 from src.ui.helpers.tooltips import (  # noqa: E402
     CONTENT_LOCK_TOOLTIPS, content_lock_tooltip,
 )
-from src.ui.loader import CONTENT_MEDIA, broken_media  # noqa: E402
+from src.ui.loader import (  # noqa: E402
+    CONTENT_MEDIA, _check_setting_value, _read_settings, broken_media,
+)
 
 
 class BrokenMediaTests(unittest.TestCase):
@@ -43,6 +48,31 @@ class BrokenMediaTests(unittest.TestCase):
         )
         self.assertIn(CONTENT_LOCK_TOOLTIPS["audio_missing"], message)
         self.assertIn(CONTENT_LOCK_TOOLTIPS["audio_deck"], message)
+
+
+class SettingValueTests(unittest.TestCase):
+    def test_score_and_count_bounds(self):
+        def fail(message):
+            raise ValueError(message)
+
+        for key in ("other_score", "random_score"):
+            _check_setting_value(key, "100", fail)
+            for value in ("-1", "101"):
+                with self.assertRaises(ValueError):
+                    _check_setting_value(key, value, fail)
+        for key in ("answer_choices", "answer_connections"):
+            for value in ("2", "10"):
+                _check_setting_value(key, value, fail)
+            for value in ("1", "11"):
+                with self.assertRaises(ValueError):
+                    _check_setting_value(key, value, fail)
+
+    def test_read_settings_rejects_non_utf8(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad.json"
+            path.write_bytes(b"\xff\xfe")
+            with self.assertRaises(ConfigError):
+                _read_settings(path)
 
 
 if __name__ == "__main__":

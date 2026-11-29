@@ -19,20 +19,24 @@ try:  # imported as ui.write
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from .media import image_frame, play_audio, stop_audio
+    from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/write.py
     import sys
     from pathlib import Path
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.session import matches_answer
+    here = Path(__file__).resolve().parent
+    src = here.parent
+    sys.path.insert(0, str(here))
+    sys.path.insert(0, str(src))
+    sys.path.insert(0, str(src.parent))
+    from session import matches_answer
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
-    from media import image_frame, play_audio, stop_audio
+    from media import image_frame, play_audio
 
 
 WINDOW_SIZE = (920, 620)
@@ -217,10 +221,9 @@ class Application:
 
     def reveal_timeout(self):
         """Show the missed answer when the answer timer expires."""
-        if self.revealed:
-            return
         self.revealed = True
         self.reveal_correct = False
+        self._retry_feedback = False
         self.locked = True
         self._sync_state()
 
@@ -374,7 +377,13 @@ class Application:
             return self._freeze_message
         if self._retry_feedback:
             return "Not quite — try again"
-        return "Type the exact answer, then press Enter to confirm"
+        hints = {
+            "exact": "Type the exact answer, then press Enter to confirm",
+            "relaxed": "Type the answer, then press Enter to confirm",
+            "ignore_diacritics": (
+                "Type the answer (accents ignored), then press Enter to confirm"),
+        }
+        return hints.get(self.card.answer_match, hints["exact"])
 
     def _sync_state(self):
         """Apply changing widgets without tearing down the whole screen."""

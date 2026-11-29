@@ -97,7 +97,7 @@ _GLOBAL_DEFAULTS = {"delay": "1m", "session": "", "batch": "1", "jitter": "0"}
 _EXERCISE_DEFAULTS = {
     "prompt_type": ["text_only"],
     "prompt_sub": "always",
-    "prompt_listens": "0",
+    "prompt_listens": "5",
     "answer_prompt": ["text_only"],
     "answer_sub": "after",
     "answer_choices": "5",
@@ -298,7 +298,7 @@ def normalize_settings(data: dict[str, Any]) -> NormalizedSettings:
                                      SUB_MODES, "after"),
             answer_choices=int(_parse_int(values["answer_choices"],
                                           f"{path}.answer_choices", empty=5,
-                                          minimum=2) or 5),
+                                          minimum=2, maximum=10) or 5),
             answer_connections=int(_parse_int(values["answer_connections"],
                                               f"{path}.answer_connections", empty=5,
                                               minimum=2, maximum=10) or 5),
@@ -504,6 +504,9 @@ class Session:
         }
         self._presented_draws: dict[int, tuple[tuple[str, bool, str], ...]] = {}
         self._directions_committed = False
+        self._committed_draws: set[int] = set()
+        # Keep strong references so presentation ids cannot be recycled.
+        self._committed_presentations: list[Presentation] = []
         # A settings file's category states override the deck's own enabled
         # flags; the UI passes its checkboxes explicitly when they differ.
         states = self.settings.categories if category_states is None else category_states
@@ -972,10 +975,10 @@ class Session:
                 ))
         if len(pairs) < 2:
             return None
-        if len(pairs) < exercise.answer_connections:
+        if len(pairs) < max_pairs:
             all_warnings.append(
                 f"connect: only {len(pairs)} pairs available "
-                f"({exercise.answer_connections} requested)"
+                f"({max_pairs} requested)"
             )
         spec = ConnectCardSpec(tuple(pairs), pairs[0].category, pairs[0].direction)
         counted.extend(used_cards)
@@ -986,24 +989,25 @@ class Session:
     def commit_visible(self, presentations: list[Presentation]) -> None:
         """Keep direction counters only for presentations the UI displayed.
 
-        Materializing a session builds every presentation up front, which also
-        bumps counters for cards the user may never see. Before the first save,
-        reset counters to their pre-session value and re-apply only shown draws.
-        Subsequent calls are no-ops because record() commits the current state.
+        A session built up front bumps counters for cards the user may never
+        see. Before the first save, reset counters to their pre-session value;
+        each call then re-applies the draws of any newly shown presentations.
         """
-        if self._directions_committed:
-            return
-        self._directions_committed = True
-        for card_id, (normal, reverse) in self._initial_directions.items():
-            card = self.config.card(card_id)
-            if card is None:
-                continue
-            card.data["normal"] = normal
-            card.data["reverse"] = reverse
+        if not self._directions_committed:
+            self._directions_committed = True
+            for card_id, (normal, reverse) in self._initial_directions.items():
+                card = self.config.card(card_id)
+                if card is None:
+                    continue
+                card.data["normal"] = normal
+                card.data["reverse"] = reverse
         for presentation in presentations:
-            for card_id, counted, direction in self._presented_draws.get(
-                id(presentation), ()
-            ):
+            key = id(presentation)
+            if key in self._committed_draws:
+                continue
+            self._committed_draws.add(key)
+            self._committed_presentations.append(presentation)
+            for card_id, counted, direction in self._presented_draws.get(key, ()):
                 if not counted:
                     continue
                 card = self.config.card(card_id)

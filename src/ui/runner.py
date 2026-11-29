@@ -7,6 +7,7 @@ with real card data, records results, and quits when the session ends.
 
 import time
 import tkinter as tk
+from collections import deque
 from tkinter import messagebox
 
 try:  # imported as ui.runner
@@ -64,13 +65,14 @@ class SessionRunner:
             self.preferences.get("max_image_height", 0),
         )
 
-        self.events = list(session)
-        # Warnings are added while the generator runs, so read them afterwards.
-        self.warnings = list(session.warnings)
-        self.index = 0
+        # Consume lazily: a presentation bumps direction counters when it is
+        # built, so building the whole session up front would count cards the
+        # user never sees.
+        self.events = iter(session)
+        self._pending = deque()
         self.current = None
+        self._shown: list[Presentation] = []
         self.attempts = 0
-        self._shown = []
         self.window = None
         self.app = None
         self._after = None
@@ -88,8 +90,33 @@ class SessionRunner:
         self._status_job = None
 
     @property
+    def warnings(self):
+        """Warnings emitted so far; the generator adds them as it runs."""
+        return list(self.session.warnings)
+
+    def _next_event(self):
+        if self._pending:
+            return self._pending.popleft()
+        return next(self.events, None)
+
+    def _event_at(self, index):
+        while len(self._pending) <= index:
+            event = next(self.events, None)
+            if event is None:
+                return None
+            self._pending.append(event)
+        return self._pending[index]
+
+    @property
     def has_work(self):
-        return any(isinstance(event, Presentation) for event in self.events)
+        index = 0
+        while True:
+            event = self._event_at(index)
+            if event is None:
+                return False
+            if isinstance(event, Presentation):
+                return True
+            index += 1
 
     def start(self):
         self.owner.withdraw()
@@ -99,9 +126,11 @@ class SessionRunner:
     def _advance(self):
         if self._ended:
             return
-        while self.index < len(self.events):
-            event = self.events[self.index]
-            self.index += 1
+        while True:
+            event = self._next_event()
+            if event is None:
+                self._end()
+                return
             if isinstance(event, Delay):
                 self._wait(event.seconds)
                 return
@@ -109,10 +138,10 @@ class SessionRunner:
                 self.attempts = 0
                 self._show(event)
                 return
-        self._end()
 
     def _show(self, presentation):
         self.current = presentation
+        self._shown.append(presentation)
         # The status time measures the current card, not the whole session.
         self.started_at = time.monotonic()
         exercise = presentation.exercise
@@ -169,7 +198,6 @@ class SessionRunner:
         else:
             self._close_and_advance()
             return
-        self._shown.append(presentation)
         self._start_timer()
 
     def _open(self, title, factory):
@@ -261,7 +289,6 @@ class SessionRunner:
             self._advance()
             return
         self._clear_timer()
-        self._commit_visible()
         try:
             self.session.record(presentation, grade.lower(), save=False)
         except ValueError as error:
@@ -296,21 +323,16 @@ class SessionRunner:
         self._record_binary(correct)
 
     def _record_connect(self, pair_results):
-        self._commit_visible()
         try:
             self.session.record_connect(self.current, pair_results, save=False)
         except ValueError as error:
             self._report_error(error)
 
     def _record_binary(self, correct):
-        self._commit_visible()
         try:
             self.session.record_correct(self.current, correct, save=False)
         except ValueError as error:
             self._report_error(error)
-
-    def _commit_visible(self):
-        self.session.commit_visible(self._shown)
 
     def _retry(self):
         if self.app is None or not hasattr(self.app, "retry"):
@@ -625,6 +647,8 @@ class SessionRunner:
 
     def _save_session(self):
         try:
+            # A peek at the first presentation can build a card that was never
+            # shown; keep counters only for the presentations the UI displayed.
             self.session.commit_visible(self._shown)
             self.session.save()
         except (ConfigError, OSError) as error:

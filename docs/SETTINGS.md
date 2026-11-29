@@ -48,8 +48,8 @@ message.
 | `prompt_type` | `["text_only"]` | List of content modes shown before answering. |
 | `answer_prompt` | `["text_only"]` | List of content modes shown after answering. |
 | `prompt_sub` / `answer_sub` | `always` / `after` | `always`, `after`, `never`. |
-| `prompt_listens` | `0` | Number of extra prompt replays, not a duration. |
-| `answer_choices` | `5` | Minimum 2. |
+| `prompt_listens` | `5` | Number of extra prompt replays, not a duration. |
+| `answer_choices` | `5` | 2–10. |
 | `answer_connections` | `5` | 2–10. |
 | `answer_time` | `0` | Answer time limit; `0`/empty = no limit. |
 | `answer_match` | `exact` | Write matching: `relaxed` (trim + case-insensitive, diacritics strict), `exact`, or `ignore_diacritics`. |

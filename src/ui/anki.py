@@ -15,8 +15,16 @@ try:  # imported as ui.anki
         apply_theme, ui,
     )
     from ..config.loader import SCORE_DELTAS
-    from .media import image_frame, play_audio, stop_audio
+    from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/anki.py
+    import sys
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    src = here.parent
+    sys.path.insert(0, str(here))
+    sys.path.insert(0, str(src))
+    sys.path.insert(0, str(src.parent))
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
@@ -24,7 +32,7 @@ except ImportError:  # started as a script: python src/ui/anki.py
         apply_theme, ui,
     )
     from config.loader import SCORE_DELTAS
-    from media import image_frame, play_audio, stop_audio
+    from media import image_frame, play_audio
 
 
 WINDOW_SIZE = (760, 800)
@@ -138,7 +146,7 @@ class Application:
         root.bind("<space>", lambda _e: self._enter())
         root.bind("<Escape>", lambda _e: self.on_quit())
         # Grade with 1–5 (main row or keypad) as a keyboard-only alternative
-        # to clicking a button. The grade guard ignores keys while locked.
+        # to clicking a button. Grades are ignored until the back is revealed.
         for number, row in enumerate(self.grade_rows, start=1):
             grade = row[0]
             root.bind(f"<Key-{number}>", lambda _e, g=grade: self._grade(g))
@@ -157,7 +165,7 @@ class Application:
             self._reveal()
 
     def _grade(self, grade):
-        if self.locked:
+        if self.locked or not self.revealed:
             return
         self.last_grade = grade
         self.locked = True

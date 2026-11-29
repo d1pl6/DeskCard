@@ -28,10 +28,17 @@ try:
     )
     from ..config.loader import load_config
     from ..errors import ConfigError
-    from ..session import Session, SettingsError, normalize_settings
+    from ..session import (
+        Session, SettingsError, normalize_settings, parse_score_filter,
+    )
 except ImportError:  # started as a script, not as a package
     import sys
 
+    here = Path(__file__).resolve().parent
+    src = here.parent
+    sys.path.insert(0, str(here))
+    sys.path.insert(0, str(src))
+    sys.path.insert(0, str(src.parent))
     from about import APP_NAME, show_about
     from app_preferences import (
         apply_window_preferences, clear_remembered_files, load_preferences,
@@ -51,11 +58,11 @@ except ImportError:  # started as a script, not as a package
         THEME_FONT_TITLE, apply_font_scale, apply_theme, ui,
     )
 
-    # Make the project root importable so the shared config package is found.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.config.loader import load_config
-    from src.errors import ConfigError
-    from src.session import Session, SettingsError, normalize_settings
+    from config.loader import load_config
+    from errors import ConfigError
+    from session import (
+        Session, SettingsError, normalize_settings, parse_score_filter,
+    )
 
 
 def _scroll_wheel(event):
@@ -180,6 +187,29 @@ GLOBAL_DEFAULTS = {
     "global_batch_entry": "1",
     "global_jitter_entry": "0",
 }
+
+
+def _check_setting_value(key, value, fail):
+    """Validate the free-text fields with narrow ranges the UI exposes."""
+    if key == "other_score":
+        try:
+            parse_score_filter(value, key)
+        except SettingsError as error:
+            fail(str(error))
+        return
+    if key not in ("random_score", "answer_choices", "answer_connections"):
+        return
+    text = value.strip()
+    if not text:
+        return  # an empty field lets the engine apply its default
+    try:
+        number = int(text)
+    except ValueError:
+        fail(f"{key} must be a whole number")
+        return
+    low, high = (0, 100) if key == "random_score" else (2, 10)
+    if not low <= number <= high:
+        fail(f"{key} must be from {low} to {high}")
 
 
 # Setting blocks. Each tab is a list of sections; a block is one labelled
@@ -428,6 +458,7 @@ class Application:
         self.settings_path = None
         self.category_vars = {}
         self.category_checks = {}
+        self._pending_categories = {}
 
     # Header
         self.header = tk.Frame(root, borderwidth=1, relief=tk.GROOVE)
@@ -649,22 +680,32 @@ class Application:
 
     def _auto_load_last_files(self):
         """Apply remembered files quietly; settings first, then deck if needed."""
+        notes = []
         if self.preferences.get("auto_load_last_settings"):
             path = self.preferences.get("last_settings")
             if path and Path(path).is_file():
                 try:
                     self._apply_settings(path, _read_settings(path), quiet=True)
                 except ConfigError:
-                    self.desk_status.configure(text="Last settings file unavailable")
+                    notes.append("Last settings file unavailable")
                 else:
                     self.settings_path = path
                     self._remember_file("last_settings", path)
+            elif path:
+                notes.append("Last settings file unavailable")
 
         if self.config is None and self.preferences.get("auto_load_last_deck"):
             path = self.preferences.get("last_deck")
             if path:
                 if not self._load_deck(path, quiet=True):
-                    self.desk_status.configure(text="Last deck unavailable")
+                    notes.append("Last deck unavailable")
+
+        if notes:
+            current = self.desk_status.cget("text")
+            text = " · ".join(notes)
+            if current:
+                text = f"{text} · {current}"
+            self.desk_status.configure(text=text)
 
     def _set_start_enabled(self, enabled):
         """Start is usable only with a deck loaded; grey it out otherwise."""
@@ -932,11 +973,14 @@ class Application:
         self.config = config
         self._set_entry(self.desk_entry, str(config.path))
         self._fill_categories(config)
+        self._pending_categories = {}
         self.desk_status.configure(text=self._describe(config))
         self._refresh_content_locks()
         self._set_start_enabled(True)
-        remember_recent_deck(self.preferences, config.path)
+        recent_changed = remember_recent_deck(self.preferences, config.path)
         self._remember_file("last_deck", config.path)
+        if recent_changed:
+            self._save_preferences()
         if not quiet:
             self._refresh_recent_decks()
         log_debug(f"deck loaded: {config.path}")
@@ -993,7 +1037,8 @@ class Application:
         for name in names:
             category = config.categories[name]
             var = self.category_vars[name]
-            var.set(1 if category.enabled else 0)
+            enabled = self._pending_categories.get(name, category.enabled)
+            var.set(1 if enabled else 0)
             count = counts.get(name, config.disabled.get(name, 0))
             check = self.category_checks[name]
             check.configure(
@@ -1087,6 +1132,12 @@ class Application:
         plan = self._plan_settings(path, data)
         log_debug(f"settings loaded: {path}")
 
+        # Missing keys fall back to the documented defaults, not to values
+        # left behind by an earlier settings file or by manual edits.
+        self._reset_globals()
+        for state in self._tabs.values():
+            state.reset()
+
         for name, value in plan["global"].items():
             self._set_entry(getattr(self, GLOBAL_FIELDS[name]), value)
 
@@ -1100,6 +1151,10 @@ class Application:
                 block.apply(value)
             state.show_advanced()
 
+        # A deck loaded later must not overwrite category states from the file.
+        if plan["categories"] and self.config is None:
+            self._pending_categories = dict(plan["categories"])
+
         deck_ok = True
         if "deck" in plan:
             if plan["deck"]:
@@ -1110,6 +1165,8 @@ class Application:
 
         for name, enabled in plan["categories"].items():
             self._set_category(name, enabled)
+        # Applying a file can tick an option the current deck cannot provide.
+        self._refresh_content_locks()
         return deck_ok
 
     def _plan_settings(self, path, data):
@@ -1155,6 +1212,9 @@ class Application:
                             continue
                         value = block.check(
                             values_raw[block.key], self._value_fail(path, name, block.key))
+                        _check_setting_value(
+                            block.key, value,
+                            self._value_fail(path, name, block.key))
                         values.append((block, value))
                     tab["values"] = values
                 plan["tabs"][name] = tab
@@ -1258,7 +1318,14 @@ class Application:
             return
 
         data = self._collect_settings()
+
+        def fail(message):
+            raise SettingsError(message)
+
         try:
+            for tab in data["exercises"].values():
+                for key, value in tab.get("settings", {}).items():
+                    _check_setting_value(key, value, fail)
             normalized = normalize_settings(data)
             session = Session(
                 self.config, normalized,
@@ -1302,7 +1369,7 @@ def _read_settings(path):
     file_path = Path(path)
     try:
         text = file_path.read_text(encoding="utf-8")
-    except OSError as error:
+    except (OSError, UnicodeError) as error:
         raise ConfigError(f"cannot read {file_path}: {error}") from error
     try:
         data = json.loads(text)

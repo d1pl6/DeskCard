@@ -20,7 +20,7 @@ SETTING_TOOLTIPS = {
     "answer_sub": 'Show "sub" from deck',
     "difficulty": "Controls how hard a card is: re-listens, choice count, time limit",
     "prompt_listens": "A number of extra prompt replays. (not a duration)",
-    "answer_choices": "How many options to show. Minimum 2",
+    "answer_choices": "How many options to show. From 2 to 10",
     "answer_connections": "How many pairs to connect. From 2 to 10",
     "answer_time": "Time to answer before the card counts as wrong. Empty/0 = no limit",
     "answer_match": (
@@ -274,8 +274,11 @@ def tooltip_for_option(block_key, option_key):
     """Return a tooltip for an individual radio/check option, if it has one."""
     if block_key in ("prompt_sub", "answer_sub"):
         return SETTING_TOOLTIPS.get(f"sub_{option_key}")
-    if block_key in ("prompt_type", "answer_prompt") and option_key in (
-            "text_only", "audio_only", "image_only"):
+    content_options = (
+        "text_only", "audio_only", "image_only", "text_audio", "text_image",
+        "audio_image", "all",
+    )
+    if block_key in ("prompt_type", "answer_prompt") and option_key in content_options:
         return SETTING_TOOLTIPS["content_options"]
     if block_key == "answer_match":
         return ANSWER_MATCH_TOOLTIPS.get(option_key)
@@ -287,15 +290,22 @@ def tooltip_for_option(block_key, option_key):
 _TOOLTIP_WINDOWS = {}
 
 
+def _widget_alive(widget):
+    try:
+        return bool(widget.winfo_exists())
+    except tk.TclError:
+        return False
+
+
 def _tooltip_window(root):
     """Reuse one tooltip window per root; creating one on every hover is
     unreliable with some window managers (it can stay hidden until a click)."""
+    for saved_root, saved_window in list(_TOOLTIP_WINDOWS.items()):
+        if not _widget_alive(saved_root) or not _widget_alive(saved_window):
+            del _TOOLTIP_WINDOWS[saved_root]
     window = _TOOLTIP_WINDOWS.get(root)
-    try:
-        if window is not None and window.winfo_exists():
-            return window
-    except tk.TclError:
-        pass
+    if window is not None:
+        return window
     window = tk.Toplevel(root)
     window.withdraw()
     window.wm_overrideredirect(True)

@@ -37,9 +37,9 @@ Session.record() -> save_config() -> next card / delay / quit
 
 A presentation carries a typed spec (`AnkiCardSpec`, `ChooseCardSpec`,
 `ConnectCardSpec`, `WriteCardSpec`), the card ids it uses and any warnings.
-`SessionRunner` materializes the event list once (`events = list(session)`) and
-reads `session.warnings` afterwards, because warnings are added while the
-generator runs.
+`SessionRunner` consumes the generator one event at a time, so direction
+counters are bumped only for presentations actually reached. Warnings are read
+from `session.warnings` as the generator runs.
 
 ## Running
 

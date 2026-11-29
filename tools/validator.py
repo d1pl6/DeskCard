@@ -36,8 +36,8 @@ Two warnings are tolerated by design:
     - a present-but-empty string, which counts as absent.
 
 Disabled categories are verified too and named in the summary; audio/image
-paths are not checked, since that is the filesystem's business. The exit
-code is 1 once any file has an error, 0 with warnings alone.
+paths are checked relative to the deck's directory. The exit code is 1 once
+any file has an error, 0 with warnings alone.
 """
 
 from __future__ import annotations

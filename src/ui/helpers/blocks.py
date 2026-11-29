@@ -340,8 +340,7 @@ class ExerciseTab:
             block.advanced for section in self.sections for block in section.blocks
         ):
             for section in self.sections:
-                if section._built:
-                    section.pack(show)
+                section.pack(show)
             return
         for section in self.sections:
             section.pack(show)
