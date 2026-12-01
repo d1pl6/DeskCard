@@ -14,8 +14,10 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 try:  # imported as src.ui.media
     from ..app_preferences import IMAGE_DISPLAY_MODES
+    from ..i18n import tr
 except ImportError:  # started as a script from src/ui
     from app_preferences import IMAGE_DISPLAY_MODES
+    from i18n import tr
 
 pygame = None
 _PYGAME_CHECKED = False
@@ -141,7 +143,7 @@ def play_audio(path):
         return False
     backend = _ensure_pygame()
     if backend is None:
-        raise RuntimeError("cannot play audio: pygame (pygame-ce) is not installed")
+        raise RuntimeError(tr("media.audio.missing_pygame"))
     try:
         if not _AUDIO_INITIALIZED:
             backend.mixer.init()
@@ -151,7 +153,9 @@ def play_audio(path):
         _SOUND.play()
         return True
     except backend.error as error:
-        raise RuntimeError(f"cannot play audio {path}: {error}") from error
+        raise RuntimeError(
+            tr("media.audio.failed", path=path, error=error)
+        ) from error
 
 
 def stop_audio():
@@ -234,7 +238,10 @@ def image_frame(parent, path, width=240, height=150, max_size=(240, 150),
     frame.pack_propagate(False)
     photo = load_image(path, max_size)
     if photo is None:
-        label = tk.Label(frame, text="image", bg=bg, fg="#666666", font=font)
+        label = tk.Label(
+            frame, text=tr("media.image.placeholder"), bg=bg,
+            fg="#666666", font=font,
+        )
     else:
         label = tk.Label(frame, image=photo, bg=bg)
         label.image = photo

@@ -11,6 +11,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+try:
+    from .i18n import available_languages
+except ImportError:  # started as a script from src
+    from i18n import available_languages
+
 APP_DIR_NAME = "DeskCard"
 LEGACY_PREFERENCES_PATH = Path.home() / ".deskcard" / "preferences.json"
 
@@ -40,6 +45,27 @@ IMAGE_DISPLAY_MODES = ("fit", "stretch", "original")
 CHOICE_DISTRACTOR_SOURCES = (
     "deck_wide", "score_filter", "current_category", "score_band",
 )
+KEYBOARD_SHORTCUT_ACTIONS = (
+    "reveal", "reveal_alt", "skip", "quit",
+    "grade_impossible", "grade_hard", "grade_medium",
+    "grade_light", "grade_easy",
+    *[f"choice_{index}" for index in range(1, 11)],
+    *[f"tab_{index}" for index in range(1, 5)],
+)
+DEFAULT_KEYBOARD_SHORTCUTS = {
+    "reveal": "<Return>",
+    "reveal_alt": "<space>",
+    "skip": "<Key-s>",
+    "quit": "<Escape>",
+    "grade_impossible": "<Key-1>",
+    "grade_hard": "<Key-2>",
+    "grade_medium": "<Key-3>",
+    "grade_light": "<Key-4>",
+    "grade_easy": "<Key-5>",
+    **{f"choice_{index}": f"<Key-{index}>" for index in range(1, 10)},
+    "choice_10": "<Key-0>",
+    **{f"tab_{index}": f"<Control-Key-{index}>" for index in range(1, 5)},
+}
 
 DEFAULT_SCORE_DELTAS = {
     "impossible": -5,
@@ -50,6 +76,7 @@ DEFAULT_SCORE_DELTAS = {
 }
 
 DEFAULT_PREFERENCES: dict[str, Any] = {
+    "language": "en",
     "exercise_opacity": 100,
     "show_skip_quit": True,
     "restrict_exercise_close": False,
@@ -80,6 +107,7 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
         "delay": "1m", "session": "", "batch": "1", "jitter": "0",
     },
     "recent_decks": [],
+    "keyboard_shortcuts": dict(DEFAULT_KEYBOARD_SHORTCUTS),
     "score_deltas": dict(DEFAULT_SCORE_DELTAS),
     "windows": {},
 }
@@ -141,8 +169,17 @@ def load_preferences(path: str | Path | None = None) -> dict[str, Any]:
 
     if data.get("status_position") in STATUS_POSITIONS:
         result["status_position"] = data["status_position"]
+    language = data.get("language")
+    if isinstance(language, str) and language.strip().lower() in available_languages():
+        result["language"] = language.strip().lower()
     if data.get("choose_distractor_source") in CHOICE_DISTRACTOR_SOURCES:
         result["choose_distractor_source"] = data["choose_distractor_source"]
+    shortcuts = data.get("keyboard_shortcuts")
+    if isinstance(shortcuts, dict):
+        for action in KEYBOARD_SHORTCUT_ACTIONS:
+            value = shortcuts.get(action)
+            if isinstance(value, str):
+                result["keyboard_shortcuts"][action] = value
 
     for key in ("last_deck", "last_settings"):
         value = data.get(key)

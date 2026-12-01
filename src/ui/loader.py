@@ -14,7 +14,9 @@ try:
         remember_recent_deck, remember_window_preferences, save_preferences,
     )
     from ..debug_log import configure_debug_log, log_debug, log_error
+    from ..i18n import set_language
     from .helpers.blocks import ExerciseTab, Section
+    from .helpers.shortcuts import normalize_shortcut_map, shortcut_sequences
     from .helpers.tooltips import (
         SETTING_TOOLTIPS, add_tooltip, content_lock_tooltip, set_tooltip,
     )
@@ -45,7 +47,9 @@ except ImportError:  # started as a script, not as a package
         remember_recent_deck, remember_window_preferences, save_preferences,
     )
     from debug_log import configure_debug_log, log_debug, log_error
+    from i18n import set_language
     from helpers.blocks import ExerciseTab, Section
+    from helpers.shortcuts import normalize_shortcut_map, shortcut_sequences
     from helpers.tooltips import (
         SETTING_TOOLTIPS, add_tooltip, content_lock_tooltip, set_tooltip,
     )
@@ -442,6 +446,7 @@ class Application:
             deepcopy(preferences) if preferences is not None
             else load_preferences(preferences_path)
         )
+        set_language(self.preferences.get("language", "en"))
         configure_debug_log(self.preferences.get("enable_debug_log", False))
         log_debug("DeskCard started")
         apply_font_scale(root, self.preferences["font_scale"])
@@ -747,12 +752,22 @@ class Application:
         self._save_preferences()
 
     def _bind_keys(self):
-        """Ctrl+1..4 switch tabs; Enter or a click outside the field loads a typed path."""
+        """Bind main-window tab shortcuts and the deck-field click handler."""
+        for sequence in getattr(self, "_tab_bindings", ()):
+            self.root.unbind(sequence)
+        keys = normalize_shortcut_map(self.preferences.get("keyboard_shortcuts"))
+        self._tab_bindings = []
         for index in range(len(self.exercise_notebook.tabs())):
-            self.root.bind(
-                f"<Control-Key-{index + 1}>",
-                lambda _event, tab=index: self.exercise_notebook.select(tab),
-            )
+            action = f"tab_{index + 1}"
+            if action not in keys:
+                continue
+            for sequence in shortcut_sequences(keys[action]):
+                self.root.bind(
+                    sequence,
+                    lambda _event, tab=index: self.exercise_notebook.select(tab),
+                    add="+",
+                )
+                self._tab_bindings.append(sequence)
         # Clicking anywhere else commits whatever is typed in the deck field.
         self.root.bind_all("<Button-1>", self._on_click_outside_deck_entry, add="+")
 
@@ -910,6 +925,7 @@ class Application:
         )
         configure_debug_log(self.preferences.get("enable_debug_log", False))
         apply_font_scale(self.root, self.preferences["font_scale"])
+        self._bind_keys()
         self._apply_image_preferences()
         self.right_column.configure(width=ui(200))
         self._fit_window()

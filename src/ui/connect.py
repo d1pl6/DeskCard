@@ -12,12 +12,14 @@ import random
 import tkinter as tk
 
 try:  # imported as ui.connect
+    from ..i18n import tr
     from .helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from .helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/connect.py
     import sys
@@ -28,12 +30,14 @@ except ImportError:  # started as a script: python src/ui/connect.py
     sys.path.insert(0, str(here))
     sys.path.insert(0, str(src))
     sys.path.insert(0, str(src.parent))
+    from i18n import tr
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from media import image_frame, play_audio
 
 
@@ -214,9 +218,12 @@ class Application:
     """Match the prompts on the left with the answers on the right."""
 
     def __init__(self, root, card=None, on_result=None, on_skip=None,
-                 on_quit=None, warnings=(), prompt_listens=0):
+                 on_quit=None, warnings=(), prompt_listens=0, shortcuts=None):
         self.root = root
-        root.title("DeskCard - Connect")
+        root.title(tr(
+            "common.window_title", title=tr("app.title"),
+            exercise=tr("exercise.connect"),
+        ))
         apply_theme(root)
 
         self.card = card or DEFAULT_CARD
@@ -244,9 +251,11 @@ class Application:
         self.prompt_plays = 0
         self._prompt_plays = {}
 
-        root.bind("<Return>", lambda _e: self._enter())
-        root.bind("<KP_Enter>", lambda _e: self._enter())
-        root.bind("<Escape>", lambda _e: self.on_quit())
+        keys = normalize_shortcut_map(shortcuts)
+        bind_shortcut(root, keys["reveal"], self._enter)
+        bind_shortcut(root, keys["reveal_alt"], self._enter)
+        bind_shortcut(root, keys["quit"], self.on_quit)
+        bind_shortcut(root, keys["skip"], self.on_skip)
         root.bind("<Configure>", self._on_configure)
         root.bind("<Destroy>", self._on_destroy)
 
@@ -515,12 +524,13 @@ class Application:
         if self._freeze_message:
             return self._freeze_message
         if self.revealed:
-            return f"{self.correct_count} of {n} correct"
+            return tr(
+                "connect.hint.score", correct=self.correct_count, total=n)
         if len(self.pairs) < n:
-            return f"Connect {n - len(self.pairs)} more"
+            return tr("connect.hint.remaining", count=n - len(self.pairs))
         if self.left_selected is None and self.right_selected is None:
-            return "Enter confirms"
-        return "Pick the other side"
+            return tr("connect.hint.confirm")
+        return tr("connect.hint.pick_other")
 
     def _right_color(self, row):
         for left, right in self.pairs.items():
@@ -571,7 +581,7 @@ class Application:
             if self._warning_label is not None:
                 self._warning_label.pack_forget()
             return
-        text = "⚠ " + " · ".join(self.warnings)
+        text = tr("common.warning_line", warnings=" · ".join(self.warnings))
         if self._warning_label is None:
             self._warning_label = tk.Label(
                 self._footer, text=text, bg=THEME_BG, fg="#d9c04f",
@@ -596,18 +606,18 @@ class Application:
 
         title = tk.Frame(header, bg=THEME_BG)
         title.pack(side="left")
-        tk.Label(title, text="◆ DeskCard", bg=THEME_BG, fg=THEME_ACCENT,
-                 font=THEME_FONT_BOLD).pack(side="left")
-        tk.Label(title, text="  Connect", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT).pack(side="left")
+        tk.Label(title, text=f"◆ {tr('app.title')}", bg=THEME_BG,
+                 fg=THEME_ACCENT, font=THEME_FONT_BOLD).pack(side="left")
+        tk.Label(title, text=f"  {tr('exercise.connect')}", bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT).pack(side="left")
 
         actions = tk.Frame(header, bg=THEME_BG)
         actions.pack(side="right")
         self._skip_button = flat_button(
-            actions, "Skip", command=self.on_skip, kind="ghost")
+            actions, tr("common.skip"), command=self.on_skip, kind="ghost")
         self._skip_button.pack(side="left", padx=ui((0, 6)))
         self._quit_button = flat_button(
-            actions, "Quit", command=self.on_quit, kind="danger")
+            actions, tr("main.quit"), command=self.on_quit, kind="danger")
         self._quit_button.pack(side="left")
 
     def _build_body(self):
@@ -616,10 +626,10 @@ class Application:
 
         titles = tk.Frame(body, bg=THEME_BG)
         titles.pack(fill="x", pady=ui((0, 8)))
-        tk.Label(titles, text="Prompts", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT_HINT).pack(side="left")
-        tk.Label(titles, text="Answers", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT_HINT).pack(side="right")
+        tk.Label(titles, text=tr("connect.column.prompts"), bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT_HINT).pack(side="left")
+        tk.Label(titles, text=tr("connect.column.answers"), bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT_HINT).pack(side="right")
 
         scroller = tk.Frame(body, bg=THEME_BG)
         scroller.pack(fill="both", expand=True)
@@ -751,7 +761,8 @@ class Application:
             font=FONT_HINT)
         self._hint_label.pack(side="left")
         self._action_button = flat_button(
-            self._footer, "Confirm", command=self._confirm, kind="accent")
+            self._footer, tr("common.confirm"), command=self._confirm,
+            kind="accent")
         self._action_button.pack(side="right")
 
     def _draw_lines(self):

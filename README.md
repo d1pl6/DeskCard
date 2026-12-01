@@ -99,10 +99,11 @@ Write answer, then click **Confirm** (or press Enter).
 
 - Other:
     - **Exercise**: `Exercise window opacity`; `Show "Skip" / "Quit"`; `Confirm on quit/reset`; `Randomize exercises`; `Randomize prompt content`; `Randomize answer content`; `Choose distractor source`; `Increase direction counter in normal/reverse modes`; `Increase direction counter in Random mode`; `Show "time passed: "`; `Show "cards in batch: "`; `Show "session batches: "`; `Position` (for the session status row).
-    - **Window**: `Remember window geometry`; `Remember window position / monitor`.
+    - **Window**: `Language`; `Remember window geometry`; `Remember window position / monitor`.
     - **Startup**: `Auto-load last deck on startup`; `Auto-load last settings file on startup`; `Default global settings` (Delay, Batches, Cards, Jitter).
     - **Images**: `Image display mode` (fit/stretch/original); `Max image size`; `Font scale`.
     - **Advanced**: `Enable debug log file`; `Increase direction counter in normal/reverse modes`.
+    - **Shortcuts**.
 
 ## Uninstall
 Delete saved configs, decks, the DeskCard folder, and the DeskCard config directory:
@@ -111,6 +112,15 @@ Delete saved configs, decks, the DeskCard folder, and the DeskCard config direct
 - `~/Library/Application Support/DeskCard` on macOS
 
 Optional dependencies: `pygame-ce` for audio and `pillow` for images.
+
+# Translation
+```sh
+python tools/i18n_report.py export              # (re)build the template
+python tools/i18n_report.py diff de             # what is still English?
+python tools/i18n_report.py diff de --list      # ... full key list
+python tools/i18n_report.py diff de --write-missing=missing_de.ini # write missing in file
+python tools/i18n_report.py diff de --strict    # exit 1 while gaps remain
+```
 
 ## License
 DeskCard is licensed under the GPL-2.0-or-later. If you did not get a copy, please see https://www.gnu.org/licenses/.

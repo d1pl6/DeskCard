@@ -3,241 +3,119 @@
 import tkinter as tk
 
 try:
+    from ...i18n import DEFAULT_STRINGS, tr
     from .theme import THEME_BG, THEME_FG, THEME_FONT_SMALL, ui
 except ImportError:  # started as a script, not as a package
+    from i18n import DEFAULT_STRINGS, tr
     from theme import THEME_BG, THEME_FG, THEME_FONT_SMALL, ui
 
 
+def _tooltip_text(value):
+    """Resolve an i18n key to the active language, leaving literal text alone."""
+    if isinstance(value, str) and value in DEFAULT_STRINGS:
+        return tr(value)
+    return value
+
+
 SETTING_TOOLTIPS = {
-    "answer_prompt": (
-        "What appears after you answer: text, audio, image, or a combination. "
-        "Missing requested parts are shown as warnings; if none of the "
-        "requested parts exist, the card is skipped."
-    ),
-    "enabled": "Run this exercise in the session.",
-    "advanced": "Show experimental and fine-tuning options",
-    "prompt_sub": 'Show "sub" from deck',
-    "answer_sub": 'Show "sub" from deck',
-    "difficulty": "Controls how hard a card is: re-listens, choice count, time limit",
-    "prompt_listens": "A number of extra prompt replays. (not a duration)",
-    "answer_choices": "How many options to show. From 2 to 10",
-    "answer_connections": "How many pairs to connect. From 2 to 10",
-    "answer_time": "Time to answer before the card counts as wrong. Empty/0 = no limit",
-    "answer_match": (
-        "How Write answers are graded: relaxed case, exact string, or ignoring "
-        "diacritics."
-    ),
-    "connect_scoring": "How correct and incorrect pairs affect card scores.",
-    "other_close_time": "Time the answer stays on screen after a mistake. 0 = immediate",
-    "other_repeat": (
-        "The card is not dismissed until the answer has no mistakes "
-        "(card cannot be scored wrong in this mode). Max attempts is blocked"
-    ),
-    "other_attempts": (
-        "Tries before the card is scored as wrong. Disabled while Repeat until correct is on"
-    ),
-    "prompt_type": "What is shown before you answer: text, audio, image, or a combination",
-    "other_score": "0-100, 55, 55-60. Empty or malformed input blocks Start.",
-    "other_direction": "Normal: prompt→answer. Reverse: answer→prompt. Random: per card",
-    "random_score": (
-        "Adds 0–N to each card's score when choosing the next card. "
-        "Default 10; 0 = exact lowest score"
-    ),
-    "sub_always": "Show this side's sub text as soon as that side appears.",
-    "sub_after": "Show the sub only after the answer is revealed.",
-    "sub_never": "Hide this sub.",
-    "global_delay": (
-        "Time to wait before each batch, including the first. Accepts 30s, "
-        "1m30s, 1h5m30s, or plain 30 (= 30 s). 0/empty = immediate. Jitter "
-        "is applied to this delay."
-    ),
-    "global_session": (
-        "How many batches to play. Empty = unlimited. A batch contains Cards "
-        "in batch cards, and the session stops after that many cards are shown."
-    ),
-    "global_batch": (
-        "Cards shown per batch. Empty = 1. The delay is applied before each "
-        "batch, including the first."
-    ),
-    "global_jitter": (
-        "Randomness applied only to the pre-batch delay. 50% of 1m gives 30–90s. "
-        "0/empty = exact delay."
-    ),
-    "loaded_categories": (
-        "Categories come from the deck. Checkboxes control which categories "
-        "are included in the session."
-    ),
-    "browse_deck": "Open a file picker to choose a deck JSON file.",
-    "deck_entry": "Path to the deck JSON file. Press Enter or use Browse deck to load it.",
-    "deck_status": "Shows card/category counts and load warnings for the current deck.",
-    "edit_deck": "Planned: open the selected deck in an editor.",
-    "settings": "Open app preferences.",
-    "about": "Show version and about information.",
-    "quit": "Close DeskCard immediately.",
-    "reset": "Restore all settings to defaults and unload the current deck. Requires confirmation.",
-    "load_settings": (
-        "Load exercise and global settings from a JSON file, optionally "
-        "including the deck path."
-    ),
-    "save_settings": "Save current settings and deck path to a JSON file.",
-    "start": "Validate settings, write category states to the deck, and begin the study session.",
-    "content_options": (
-        "Use the corresponding field from the card. Combined modes can render "
-        "several at once; missing parts produce warnings."
-    ),
+    "answer_prompt": "tooltip.setting.answer_prompt",
+    "enabled": "tooltip.setting.enabled",
+    "advanced": "tooltip.setting.advanced",
+    "prompt_sub": "tooltip.setting.sub",
+    "answer_sub": "tooltip.setting.sub",
+    "difficulty": "tooltip.setting.difficulty",
+    "prompt_listens": "tooltip.setting.prompt_listens",
+    "answer_choices": "tooltip.setting.answer_choices",
+    "answer_connections": "tooltip.setting.answer_connections",
+    "answer_time": "tooltip.setting.answer_time",
+    "answer_match": "tooltip.setting.answer_match",
+    "connect_scoring": "tooltip.setting.connect_scoring",
+    "other_close_time": "tooltip.setting.other_close_time",
+    "other_repeat": "tooltip.setting.other_repeat",
+    "other_attempts": "tooltip.setting.other_attempts",
+    "prompt_type": "tooltip.setting.prompt_type",
+    "other_score": "tooltip.setting.other_score",
+    "other_direction": "tooltip.setting.other_direction",
+    "random_score": "tooltip.setting.random_score",
+    "sub_always": "tooltip.setting.sub.always",
+    "sub_after": "tooltip.setting.sub.after",
+    "sub_never": "tooltip.setting.sub.never",
+    "global_delay": "tooltip.setting.global_delay",
+    "global_session": "tooltip.setting.global_session",
+    "global_batch": "tooltip.setting.global_batch",
+    "global_jitter": "tooltip.setting.global_jitter",
+    "loaded_categories": "tooltip.setting.loaded_categories",
+    "browse_deck": "tooltip.setting.browse_deck",
+    "deck_entry": "tooltip.setting.deck_entry",
+    "deck_status": "tooltip.setting.deck_status",
+    "edit_deck": "tooltip.setting.edit_deck",
+    "settings": "tooltip.setting.settings",
+    "about": "tooltip.setting.about",
+    "quit": "tooltip.setting.quit",
+    "reset": "tooltip.setting.reset",
+    "load_settings": "tooltip.setting.load_settings",
+    "save_settings": "tooltip.setting.save_settings",
+    "start": "tooltip.setting.start",
+    "content_options": "tooltip.setting.content_options",
 }
 
 ANSWER_MATCH_TOOLTIPS = {
-    "relaxed": (
-        "Trim spaces and ignore capitalization; typed diacritics must still "
-        "match the target (ř/ě/ů count as mistakes if omitted or changed)."
-    ),
-    "exact": (
-        "Typed answer must match the target exactly, including capitalization."
-    ),
-    "ignore_diacritics": (
-        "Trim spaces, ignore capitalization, and accept answers without "
-        "diacritics (šest = sest)."
-    ),
+    "relaxed": "tooltip.setting.match.relaxed",
+    "exact": "tooltip.setting.match.exact",
+    "ignore_diacritics": "tooltip.setting.match.ignore_diacritics",
 }
 
 CONNECT_SCORING_TOOLTIPS = {
-    "all_or_nothing": (
-        "Any wrong pair makes all cards Impossible; all correct makes all Easy."
-    ),
-    "per_pair": (
-        "Each card is graded by its own pair: correct gets Easy, wrong gets "
-        "Impossible."
-    ),
-    "partial_credit": (
-        "Grade the whole group by percentage correct: 100% Easy, at least 80% "
-        "Light, 60% Medium, 40% Hard, otherwise Impossible."
-    ),
-    "penalty_only": (
-        "Wrong pairs get Impossible; correct pairs get Easy."
-    ),
+    "all_or_nothing": "tooltip.setting.connect.all_or_nothing",
+    "per_pair": "tooltip.setting.connect.per_pair",
+    "partial_credit": "tooltip.setting.connect.partial_credit",
+    "penalty_only": "tooltip.setting.connect.penalty_only",
 }
 
 
 APP_SETTING_TOOLTIPS = {
-    "exercise_opacity": (
-        "Opacity of exercise windows, from 10% to 100%. Lower values let you "
-        "see other windows through the card."
-    ),
-    "show_skip_quit": (
-        "Show the Skip and Quit buttons on exercise windows. Keyboard shortcuts "
-        "keep working when the buttons are hidden."
-    ),
-    "restrict_exercise_close": (
-        "Ignore Quit, Escape, and system window-close requests during an "
-        "exercise. The session can then only end by finishing the deck."
-    ),
-    "confirm_quit_reset": (
-        "Ask for confirmation before quitting the main window, resetting the "
-        "main window, or leaving an exercise early."
-    ),
-    "show_time_passed": (
-        "Show time passed on the current card in the exercise status row. It "
-        "resets for each new card."
-    ),
-    "show_cards_in_batch": (
-        "Show how many cards have been shown in the current batch."
-    ),
-    "show_session_batches": (
-        "Show the current batch number and the total number of batches."
-    ),
-    "status_position": "Place the exercise status row above or below the card.",
-    "remember_geometry": "Save window sizes and restore them at startup.",
-    "remember_position": (
-        "Save window positions and monitor placement, then restore them at startup."
-    ),
-    "exercise_always_on_top": (
-        "Keep exercise windows above other windows while a session is running."
-    ),
-    "auto_load_last_deck": "Open the most recently loaded deck when DeskCard starts.",
-    "last_deck": "The deck that Auto-load last deck will try to open.",
-    "auto_load_last_settings": (
-        "Apply the most recently loaded settings file when DeskCard starts."
-    ),
-    "last_settings": "The settings file that Auto-load last settings will try to apply.",
-    "default_global_settings.delay": (
-        "Initial Delay field value at startup and after Reset. The delay runs "
-        "before each batch, including the first."
-    ),
-    "default_global_settings.session": (
-        "Initial Batches in session value at startup and after Reset. Empty "
-        "means unlimited."
-    ),
-    "default_global_settings.batch": (
-        "Initial Cards in batch value at startup and after Reset."
-    ),
-    "default_global_settings.jitter": (
-        "Initial Delay Jitter value at startup and after Reset. 0 keeps the "
-        "delay exact."
-    ),
-    "recent_decks": (
-        "How many decks are remembered for the Recent decks menu. Selecting "
-        "one there loads that deck."
-    ),
-    "clear_remembered_files": (
-        "Forget the remembered deck, settings file, and recent decks. The "
-        "files themselves are not deleted."
-    ),
-    "image_display_mode": (
-        "How images fit their card slot: fit keeps the aspect ratio, stretch "
-        "fills the slot, original keeps the native size and centre-crops if needed."
-    ),
-    "max_image_width": (
-        "Maximum width in pixels for an image slot. 0 means no limit; images "
-        "are never enlarged to reach the cap."
-    ),
-    "max_image_height": (
-        "Maximum height in pixels for an image slot. 0 means no limit; images "
-        "are never enlarged to reach the cap."
-    ),
-    "font_scale": (
-        "Scale fonts and UI spacing from 50% to 200%. Changes apply to the "
-        "main window immediately and to new exercise windows."
-    ),
-    "enable_debug_log": (
-        "Append load, save, and session diagnostics to debug.log beside the "
-        "preferences file. The log rotates after about 1 MB."
-    ),
-    "randomize_exercises": (
-        "Run the enabled exercises in a random order each session instead of "
-        "always Anki, then Choose, then Connect, then Write."
-    ),
-    "randomize_prompt_content": (
-        "Pick one of the checked Prompt content modes at random for each card "
-        "instead of showing every checked mode together."
-    ),
-    "randomize_answer_content": (
-        "Pick one of the checked Answer content modes at random for each card "
-        "instead of showing every checked mode together."
-    ),
-    "choose_distractor_source": (
-        "Where Choose gets wrong answers: deck-wide, only cards matching the "
-        "exercise's Score filter, only the current category, or cards within "
-        "10 score points of the correct card."
-    ),
-    "count_all_directions": (
-        "Count a card's normal or reverse direction even when that direction "
-        "is forced by settings. Random-mode counting has its own preference."
-    ),
-    "count_random_direction": (
-        "Increase the chosen normal or reverse counter when Direction is Random. "
-        "Turn off to leave both counters unchanged in Random mode."
-    ),
-    "preferences_save": "Save these preferences and close the dialog.",
-    "preferences_cancel": "Close the dialog without saving changes.",
-    "preferences_reset": (
-        "Restore every field in this dialog to its default. Press Save to persist."
-    ),
+    "language": "tooltip.app.language",
+    "exercise_opacity": "tooltip.app.exercise_opacity",
+    "show_skip_quit": "tooltip.app.show_skip_quit",
+    "restrict_exercise_close": "tooltip.app.restrict_exercise_close",
+    "confirm_quit_reset": "tooltip.app.confirm_quit_reset",
+    "show_time_passed": "tooltip.app.show_time_passed",
+    "show_cards_in_batch": "tooltip.app.show_cards_in_batch",
+    "show_session_batches": "tooltip.app.show_session_batches",
+    "status_position": "tooltip.app.status_position",
+    "remember_geometry": "tooltip.app.remember_geometry",
+    "remember_position": "tooltip.app.remember_position",
+    "exercise_always_on_top": "tooltip.app.exercise_always_on_top",
+    "auto_load_last_deck": "tooltip.app.auto_load_last_deck",
+    "last_deck": "tooltip.app.last_deck",
+    "auto_load_last_settings": "tooltip.app.auto_load_last_settings",
+    "last_settings": "tooltip.app.last_settings",
+    "default_global_settings.delay": "tooltip.app.default_global_settings.delay",
+    "default_global_settings.session": "tooltip.app.default_global_settings.session",
+    "default_global_settings.batch": "tooltip.app.default_global_settings.batch",
+    "default_global_settings.jitter": "tooltip.app.default_global_settings.jitter",
+    "recent_decks": "tooltip.app.recent_decks",
+    "clear_remembered_files": "tooltip.app.clear_remembered_files",
+    "image_display_mode": "tooltip.app.image_display_mode",
+    "max_image_width": "tooltip.app.max_image_width",
+    "max_image_height": "tooltip.app.max_image_height",
+    "font_scale": "tooltip.app.font_scale",
+    "enable_debug_log": "tooltip.app.enable_debug_log",
+    "randomize_exercises": "tooltip.app.randomize_exercises",
+    "randomize_prompt_content": "tooltip.app.randomize_prompt_content",
+    "randomize_answer_content": "tooltip.app.randomize_answer_content",
+    "choose_distractor_source": "tooltip.app.choose_distractor_source",
+    "keyboard_shortcuts": "tooltip.app.keyboard_shortcuts",
+    "count_all_directions": "tooltip.app.count_all_directions",
+    "count_random_direction": "tooltip.app.count_random_direction",
+    "preferences_save": "tooltip.app.preferences.save",
+    "preferences_cancel": "tooltip.app.preferences.cancel",
+    "preferences_reset": "tooltip.app.preferences.reset",
 }
 
 for _grade in ("impossible", "hard", "medium", "light", "easy"):
     APP_SETTING_TOOLTIPS[f"score_deltas.{_grade}"] = (
-        f"Score change when you grade a card {_grade.title()}."
+        f"tooltip.app.score_delta.{_grade}"
     )
 
 
@@ -252,11 +130,11 @@ def tooltip_for_block(block):
 
 
 CONTENT_LOCK_TOOLTIPS = {
-    "audio_missing": "install pygame-ce (or python-pygame) to play audio",
-    "image_missing": "install Pillow to display images",
-    "audio_deck": "the loaded deck has audio errors",
-    "image_deck": "the loaded deck has image errors",
-    "text_deck": "the loaded deck has text errors",
+    "audio_missing": "tooltip.content_lock.reason.audio_missing",
+    "image_missing": "tooltip.content_lock.reason.image_missing",
+    "audio_deck": "tooltip.content_lock.reason.audio_deck",
+    "image_deck": "tooltip.content_lock.reason.image_deck",
+    "text_deck": "tooltip.content_lock.reason.text_deck",
 }
 
 
@@ -264,10 +142,11 @@ def content_lock_tooltip(medium, *, library_missing, deck_error):
     """Explain why a content option is unavailable."""
     reasons = []
     if library_missing:
-        reasons.append(CONTENT_LOCK_TOOLTIPS[f"{medium}_missing"])
+        reasons.append(tr(CONTENT_LOCK_TOOLTIPS[f"{medium}_missing"]))
     if deck_error:
-        reasons.append(CONTENT_LOCK_TOOLTIPS[f"{medium}_deck"])
-    return f"{medium.title()} option is locked: " + " and ".join(reasons) + "."
+        reasons.append(tr(CONTENT_LOCK_TOOLTIPS[f"{medium}_deck"]))
+    joined = tr("tooltip.content_lock.reason_joiner").join(reasons)
+    return tr("tooltip.content_lock.locked", medium=medium.title(), reasons=joined)
 
 
 def tooltip_for_option(block_key, option_key):
@@ -395,6 +274,7 @@ class _Tooltip:
 
 def set_tooltip(widget, text, *, remember_default=False):
     """Replace a widget's tooltip, keeping the original for later restoration."""
+    text = _tooltip_text(text)
     if remember_default or not hasattr(widget, "_tooltip_default"):
         widget._tooltip_default = text
     old = getattr(widget, "_tooltip", None)

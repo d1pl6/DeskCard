@@ -116,14 +116,16 @@ range.
 - macOS: `~/Library/Application Support/DeskCard/preferences.json`
 
 An existing `~/.deskcard/preferences.json` is copied to the new location on
-first load. The dialog has **Exercise**, **Window**, **Startup**, **Images** and
-**Advanced** tabs; every control has a tooltip, and Save and Reset are available
-on every tab. Reset restores all fields, including score deltas, remembered files
-and remembered window state; press Save to persist it. Changes such as the font
-scale and debug-log toggle take effect when Save is pressed.
+first load. The dialog has **Exercise**, **Window**, **Startup**, **Images**,
+**Advanced** and **Shortcuts** tabs; every control has a tooltip, and
+Save and Reset are available on every tab. Reset restores all fields, including
+score deltas, remembered files and remembered window state; press Save to persist
+it. Changes such as the font scale and debug-log toggle take effect when Save is
+pressed; the interface language applies after restarting DeskCard.
 
 | Preference | Default | Notes |
 | --- | --- | --- |
+| Language | `en` | Interface language. Only codes with a catalog in `src/config/i18n/` are listed; restart to apply. |
 | Exercise opacity | 100% | Range 10–100, applied after the exercise window is mapped. |
 | Show Skip / Quit | on | Keyboard shortcuts still work when hidden. |
 | Restrict closing exercise | off | Quit is disabled and window-manager close requests are ignored during exercises. |
@@ -140,8 +142,25 @@ scale and debug-log toggle take effect when Save is pressed.
 | Randomize prompt content | on | Pick one checked Prompt content mode per card instead of showing all checked modes together. |
 | Randomize answer content | on | Pick one checked Answer content mode per card instead of showing all checked modes together. |
 | Choose distractor source | `current_category` | `deck_wide`, `score_filter`, `current_category` or `score_band` (±10 points). |
+| Keyboard shortcuts | defaults below | Remappable reveal, skip, quit, grade, choice and main-window tab keys. |
 | Increase direction counter in normal/reverse modes | on | Applies to forced `normal`/`reverse` directions; Random has its own toggle. |
 | Increase direction counter in Random mode | on | Turn off to leave both counters unchanged when Direction is `random`. |
 | Default global settings | `1m` / `""` / `1` / `0` | Initial Delay, Batches, Cards and Jitter, validated with the same parser as settings files. |
 | Score change | -5 / 0 / +2 / +5 / +10 | Per-grade deltas shown on Anki's grade buttons. |
 | Remembered files | empty | Last deck, last settings file and up to 10 recent decks, shown and clearable in Preferences. The main window offers the recent decks as a read-only drop-down that loads the selected one. |
+
+Default shortcuts:
+
+| Action | Default key |
+| --- | --- |
+| Reveal / confirm | Enter (also keypad Enter) |
+| Reveal (alternate) | space |
+| Skip card | `s` |
+| Quit exercise | Escape |
+| Grades (Impossible → Easy) | `1`–`5` (also keypad) |
+| Choose choices | `1`–`9`, `0` (also keypad) |
+| Main-window tabs | Ctrl+`1`–Ctrl+`4` |
+
+Clear an entry to disable that shortcut. Keys use Tk names such as `Return`,
+`Escape`, `space`, `s`, `1` or `Ctrl+1`. Number keys also trigger their numeric
+keypad equivalents.

@@ -11,6 +11,7 @@ from collections import deque
 from tkinter import messagebox
 
 try:  # imported as ui.runner
+    from ..i18n import tr
     from ..app_preferences import (
         apply_window_preferences, load_preferences, remember_window_preferences,
         save_preferences,
@@ -21,6 +22,7 @@ try:  # imported as ui.runner
     from .write import Application as WriteApplication, WriteCard
     from ..errors import ConfigError
     from ..session import Delay, Presentation
+    from .helpers.shortcuts import normalize_shortcut_map
     from .helpers.theme import (
         THEME_BG, THEME_FIELD_BG, THEME_FG, THEME_FG_DIM, THEME_FONT_SMALL, ui,
     )
@@ -30,6 +32,7 @@ except ImportError:  # started as a script from src/ui
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from i18n import tr
     from app_preferences import (
         apply_window_preferences, load_preferences, remember_window_preferences,
         save_preferences,
@@ -40,6 +43,7 @@ except ImportError:  # started as a script from src/ui
     from write import Application as WriteApplication, WriteCard
     from src.errors import ConfigError
     from src.session import Delay, Presentation
+    from helpers.shortcuts import normalize_shortcut_map
     from helpers.theme import (
         THEME_BG, THEME_FIELD_BG, THEME_FG, THEME_FG_DIM, THEME_FONT_SMALL, ui,
     )
@@ -59,6 +63,8 @@ class SessionRunner:
         self.preferences = preferences if preferences is not None else load_preferences()
         self.restrict_close = bool(
             self.preferences.get("restrict_exercise_close", False))
+        self.shortcuts = normalize_shortcut_map(
+            self.preferences.get("keyboard_shortcuts"))
         configure_images(
             self.preferences.get("image_display_mode", "fit"),
             self.preferences.get("max_image_width", 0),
@@ -151,7 +157,10 @@ class SessionRunner:
         self.session_batch = self.cards_shown // batch_size + 1
         self.session_batches_total = global_.batches
         self.cards_shown += len(presentation.card_ids)
-        title = f"DeskCard - {exercise.title()}"
+        title = tr(
+            "common.window_title", title=tr("app.title"),
+            exercise=tr(f"exercise.{exercise}"),
+        )
         listens = self.session.settings.exercises[exercise].prompt_listens
         answer_match = self.session.settings.exercises[exercise].answer_match
         quit_callback = self._blocked_quit if self.restrict_close else self.request_quit
@@ -164,6 +173,7 @@ class SessionRunner:
                 score_deltas=self.preferences.get("score_deltas"),
                 on_skip=self._close_and_advance,
                 on_quit=quit_callback,
+                shortcuts=self.shortcuts,
             ))
         elif exercise == "choose":
             self._open(title, lambda window: ChooseApplication(
@@ -174,6 +184,7 @@ class SessionRunner:
                 on_result=self._on_result,
                 on_skip=self._close_and_advance,
                 on_quit=quit_callback,
+                shortcuts=self.shortcuts,
             ))
         elif exercise == "connect":
             self._open(title, lambda window: ConnectApplication(
@@ -184,6 +195,7 @@ class SessionRunner:
                 on_result=self._on_result,
                 on_skip=self._close_and_advance,
                 on_quit=quit_callback,
+                shortcuts=self.shortcuts,
             ))
         elif exercise == "write":
             self._open(title, lambda window: WriteApplication(
@@ -194,6 +206,7 @@ class SessionRunner:
                 on_result=self._on_result,
                 on_skip=self._close_and_advance,
                 on_quit=quit_callback,
+                shortcuts=self.shortcuts,
             ))
         else:
             self._close_and_advance()
@@ -358,7 +371,7 @@ class SessionRunner:
 
     def _finalize(self):
         if self.app is not None and hasattr(self.app, "freeze"):
-            self.app.freeze("Saved · closing…")
+            self.app.freeze(tr("runner.saved_closing"))
         close_time = self._settings().other_close_time
         if close_time:
             self._schedule(close_time, self._close_and_advance)
@@ -498,13 +511,19 @@ class SessionRunner:
         if self.started_at is not None:
             elapsed = max(0, int(time.monotonic() - self.started_at))
         values = {
-            "time_passed": f"time passed: {elapsed // 60:02d}:{elapsed % 60:02d}",
-            "cards_in_batch": (
-                f"cards in batch: {self.cards_in_batch}/{self.session.settings.global_.batch_size}"
+            "time_passed": tr(
+                "runner.status.time_passed",
+                time=f"{elapsed // 60:02d}:{elapsed % 60:02d}",
             ),
-            "session_batches": (
-                f"session batches: {self.session_batch}/"
-                f"{self.session_batches_total if self.session_batches_total else '∞'}"
+            "cards_in_batch": tr(
+                "runner.status.cards_in_batch",
+                current=self.cards_in_batch,
+                total=self.session.settings.global_.batch_size,
+            ),
+            "session_batches": tr(
+                "runner.status.session_batches",
+                current=self.session_batch,
+                total=self.session_batches_total or "∞",
             ),
         }
         for key, label in self._status_labels.items():
@@ -621,7 +640,7 @@ class SessionRunner:
         if self.preferences.get("confirm_quit_reset", True):
             parent = self.window if self.window is not None else self.owner
             confirmed = messagebox.askyesno(
-                "Quit session", "Quit the current study session?",
+                tr("runner.quit_title"), tr("runner.quit_question"),
                 parent=parent, icon="question", default="no",
             )
             if not confirmed:
@@ -657,6 +676,6 @@ class SessionRunner:
     @staticmethod
     def _report_error(error):
         try:
-            messagebox.showerror("DeskCard", str(error))
+            messagebox.showerror(tr("app.title"), str(error))
         except tk.TclError:
             pass

@@ -9,13 +9,14 @@ from unittest.mock import patch
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-from src import app_preferences  # noqa: E402
+from src import app_preferences, i18n  # noqa: E402
 
 
 class AppPreferencesTests(unittest.TestCase):
     def test_defaults_when_file_missing(self):
         with tempfile.TemporaryDirectory() as directory:
             prefs = app_preferences.load_preferences(Path(directory) / "missing.json")
+            self.assertEqual(prefs["language"], "en")
             self.assertEqual(prefs["exercise_opacity"], 100)
             self.assertFalse(prefs["remember_geometry"])
             self.assertFalse(prefs["remember_position"])
@@ -103,6 +104,31 @@ class AppPreferencesTests(unittest.TestCase):
             app_preferences.clear_remembered_files(loaded)
             self.assertEqual(loaded["last_deck"], "")
             self.assertEqual(loaded["last_settings"], "")
+
+    def test_language_preference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            catalog_dir = root / "i18n"
+            catalog_dir.mkdir()
+            (catalog_dir / "de.ini").write_text(
+                "[strings]\ncommon.ok = Gut\n", encoding="utf-8"
+            )
+            path = root / "prefs.json"
+            with patch.object(i18n, "I18N_DIR", catalog_dir):
+                self.assertEqual(app_preferences.available_languages(), ["de", "en"])
+                prefs = app_preferences.load_preferences(path)
+                self.assertEqual(prefs["language"], "en")
+
+                prefs["language"] = "de"
+                app_preferences.save_preferences(prefs, path)
+                self.assertEqual(app_preferences.load_preferences(path)["language"], "de")
+                i18n.set_language("de")
+                self.assertEqual(i18n.tr("common.ok"), "Gut")
+
+                prefs["language"] = "missing"
+                app_preferences.save_preferences(prefs, path)
+                self.assertEqual(app_preferences.load_preferences(path)["language"], "en")
+            i18n.set_language("en")
 
     @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a Tk display")
     def test_hide_skip_quit_buttons(self):

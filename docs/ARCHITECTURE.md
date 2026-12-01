@@ -12,7 +12,7 @@ one plain-Python module; tkinter code only renders and reports results.
 | Session engine | `src/session.py` | Own all study rules. Plain Python: **no tkinter**, so it is testable headlessly. |
 | Session runner | `src/ui/runner.py` | Turn engine events into windows and user actions. Owns no study rules. |
 | Exercise screens | `src/ui/anki.py`, `choose.py`, `connect.py`, `write.py`, `media.py` | Render one card, report a grade or a binary result. |
-| UI and preferences helpers | `src/ui/helpers/blocks.py`, `src/ui/helpers/theme.py`, `src/ui/helpers/tooltips.py`, `src/ui/preferences.py`, `src/ui/about.py`, `src/app_preferences.py`, `src/debug_log.py` | Shared controls, tooltips, theme, app preferences and optional logging. |
+| UI and preferences helpers | `src/ui/helpers/blocks.py`, `src/ui/helpers/theme.py`, `src/ui/helpers/tooltips.py`, `src/ui/helpers/shortcuts.py`, `src/ui/preferences.py`, `src/ui/about.py`, `src/app_preferences.py`, `src/i18n.py`, `src/debug_log.py` | Shared controls, tooltips, theme, keyboard shortcuts, app preferences, interface language and optional logging. |
 
 `docs/DECK_FORMAT.md`, `docs/SETTINGS.md` and `docs/MEDIA.md` describe the data
 and media rules these layers implement.

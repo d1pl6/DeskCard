@@ -7,9 +7,10 @@ from tkinter import messagebox, ttk
 
 try:
     from ..app_preferences import (
-        CHOICE_DISTRACTOR_SOURCES, DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
-        GRADES, IMAGE_DISPLAY_MODES, STATUS_POSITIONS,
-        clear_remembered_files, load_preferences,
+        CHOICE_DISTRACTOR_SOURCES, DEFAULT_KEYBOARD_SHORTCUTS,
+        DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
+        GRADES, IMAGE_DISPLAY_MODES, KEYBOARD_SHORTCUT_ACTIONS,
+        STATUS_POSITIONS, clear_remembered_files, load_preferences,
         save_preferences,
     )
     from ..errors import SettingsError
@@ -18,12 +19,17 @@ try:
         THEME_ACCENT, THEME_BG, THEME_FG, THEME_FG_DIM,
         THEME_FONT, THEME_FONT_BOLD, THEME_FONT_SMALL, apply_theme, ui,
     )
+    from ..i18n import (
+        available_languages, language_display, set_language, tr,
+    )
+    from .helpers.shortcuts import normalize_shortcut
     from .helpers.tooltips import APP_SETTING_TOOLTIPS, add_tooltip
 except ImportError:  # started as a script from src/ui
     from app_preferences import (
-        CHOICE_DISTRACTOR_SOURCES, DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
-        GRADES, IMAGE_DISPLAY_MODES, STATUS_POSITIONS,
-        clear_remembered_files, load_preferences,
+        CHOICE_DISTRACTOR_SOURCES, DEFAULT_KEYBOARD_SHORTCUTS,
+        DEFAULT_PREFERENCES, DEFAULT_SCORE_DELTAS,
+        GRADES, IMAGE_DISPLAY_MODES, KEYBOARD_SHORTCUT_ACTIONS,
+        STATUS_POSITIONS, clear_remembered_files, load_preferences,
         save_preferences,
     )
     from src.errors import SettingsError
@@ -32,6 +38,10 @@ except ImportError:  # started as a script from src/ui
         THEME_ACCENT, THEME_BG, THEME_FG, THEME_FG_DIM,
         THEME_FONT, THEME_FONT_BOLD, THEME_FONT_SMALL, apply_theme, ui,
     )
+    from i18n import (
+        available_languages, language_display, set_language, tr,
+    )
+    from helpers.shortcuts import normalize_shortcut
     from helpers.tooltips import APP_SETTING_TOOLTIPS, add_tooltip
 
 
@@ -40,6 +50,19 @@ DISTRACTOR_SOURCE_LABELS = {
     "score_filter": "Cards matching the exercise score filter",
     "current_category": "Current category",
     "score_band": "Score band around the correct card (+/-10)",
+}
+SHORTCUT_LABELS = {
+    "reveal": "Reveal / confirm",
+    "reveal_alt": "Reveal (alternate)",
+    "skip": "Skip card",
+    "quit": "Quit exercise",
+    "grade_impossible": "Grade: Impossible",
+    "grade_hard": "Grade: Hard",
+    "grade_medium": "Grade: Medium",
+    "grade_light": "Grade: Light",
+    "grade_easy": "Grade: Easy",
+    **{f"choice_{index}": f"Choice {index}" for index in range(1, 11)},
+    **{f"tab_{index}": f"Tab {index}" for index in range(1, 5)},
 }
 
 
@@ -52,6 +75,11 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     """
     source = preferences
     preferences = deepcopy(source) if source is not None else load_preferences(path)
+    language_codes = available_languages()
+    language_by_display = {language_display(code): code for code in language_codes}
+    requested_language = preferences.get("language", DEFAULT_PREFERENCES["language"])
+    if requested_language not in language_codes:
+        requested_language = DEFAULT_PREFERENCES["language"]
 
     window = tk.Toplevel(parent)
     window.title("DeskCard - Preferences")
@@ -59,6 +87,7 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     window.transient(parent)
     apply_theme(window)
 
+    language = tk.StringVar(value=language_display(requested_language))
     opacity = tk.IntVar(value=preferences["exercise_opacity"])
     show_skip_quit = tk.IntVar(value=int(preferences["show_skip_quit"]))
     restrict_close = tk.IntVar(value=int(preferences["restrict_exercise_close"]))
@@ -67,6 +96,12 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     show_cards_in_batch = tk.IntVar(value=int(preferences["show_cards_in_batch"]))
     show_session_batches = tk.IntVar(value=int(preferences["show_session_batches"]))
     status_position = tk.StringVar(value=preferences["status_position"])
+    shortcut_vars = {
+        action: tk.StringVar(
+            value=preferences["keyboard_shortcuts"].get(
+                action, DEFAULT_KEYBOARD_SHORTCUTS[action]))
+        for action in KEYBOARD_SHORTCUT_ACTIONS
+    }
     remember_geometry = tk.IntVar(value=int(preferences["remember_geometry"]))
     remember_position = tk.IntVar(value=int(preferences["remember_position"]))
     always_on_top = tk.IntVar(value=int(preferences["exercise_always_on_top"]))
@@ -142,11 +177,12 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         for child in widget.winfo_children():
             bind_wheel(child, canvas)
 
-    exercise, exercise_canvas = make_tab("Exercise")
-    window_tab, window_canvas = make_tab("Window")
-    startup, startup_canvas = make_tab("Startup")
-    images, images_canvas = make_tab("Images")
-    advanced, advanced_canvas = make_tab("Advanced")
+    exercise, exercise_canvas = make_tab(tr("preferences.tab_exercise"))
+    window_tab, window_canvas = make_tab(tr("preferences.tab_window"))
+    startup, startup_canvas = make_tab(tr("preferences.tab_startup"))
+    images, images_canvas = make_tab(tr("preferences.tab_images"))
+    advanced, advanced_canvas = make_tab(tr("preferences.tab_advanced"))
+    shortcuts_tab, shortcuts_canvas = make_tab(tr("preferences.tab_shortcuts"))
 
     tip(tk.Label(exercise, text="Exercise window opacity", font=THEME_FONT_BOLD,
                  bg=THEME_BG, fg=THEME_FG), "exercise_opacity").grid(
@@ -229,24 +265,36 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
             row=2, column=column, padx=ui((0 if column == 0 else 4, 0)),
             pady=ui((2, 0)))
 
-    tip(tk.Checkbutton(window_tab, text="Remember window geometry",
+    tip(tk.Label(window_tab, text=tr("settings.language"), font=THEME_FONT_BOLD,
+                 bg=THEME_BG, fg=THEME_FG), "language").grid(
+        row=0, column=0, columnspan=2, sticky="w")
+    tip(tk.OptionMenu(
+        window_tab, language, *language_by_display),
+        "language").grid(
+        row=1, column=0, columnspan=2, sticky="w", pady=ui((6, 4)))
+    tk.Label(window_tab, text=tr("settings.language_hint"), font=THEME_FONT,
+             bg=THEME_BG, fg=THEME_FG_DIM, wraplength=ui(280),
+             justify="left").grid(
+        row=2, column=0, columnspan=2, sticky="w", pady=ui((0, 6)))
+
+    tip(tk.Checkbutton(window_tab, text=tr("preferences.window_geometry"),
                        variable=remember_geometry, **check_options),
         "remember_geometry").grid(
-        row=0, column=0, columnspan=2, sticky="ew", pady=ui(4))
-    tip(tk.Checkbutton(window_tab, text="Remember window position / monitor",
+        row=3, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(window_tab, text=tr("preferences.window_position"),
                        variable=remember_position, **check_options),
         "remember_position").grid(
-        row=1, column=0, columnspan=2, sticky="ew", pady=ui(4))
-    tip(tk.Checkbutton(window_tab, text="Always on top during exercises",
+        row=4, column=0, columnspan=2, sticky="ew", pady=ui(4))
+    tip(tk.Checkbutton(window_tab, text=tr("preferences.always_on_top"),
                        variable=always_on_top, **check_options),
         "exercise_always_on_top").grid(
-        row=2, column=0, columnspan=2, sticky="ew", pady=ui(4))
+        row=5, column=0, columnspan=2, sticky="ew", pady=ui(4))
     tk.Label(
         window_tab,
-        text="Position is remembered per window on the current desktop layout.",
+        text=tr("preferences.window_position_note"),
         font=THEME_FONT, bg=THEME_BG, fg=THEME_FG_DIM,
         wraplength=ui(280), justify="left",
-    ).grid(row=3, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
+    ).grid(row=6, column=0, columnspan=2, sticky="w", pady=ui((10, 4)))
 
     def clear_remembered():
         clear_remembered_files(preferences)
@@ -343,10 +391,35 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         "count_random_direction").grid(
         row=2, column=0, columnspan=2, sticky="ew", pady=ui(4))
 
+    shortcut_row = 0
+    for group_title, actions in (
+        ("Exercise", ["reveal", "reveal_alt", "skip", "quit"]),
+        ("Anki grades", [
+            "grade_impossible", "grade_hard", "grade_medium",
+            "grade_light", "grade_easy",
+        ]),
+        ("Choose choices", [f"choice_{index}" for index in range(1, 11)]),
+        ("Main window", [f"tab_{index}" for index in range(1, 5)]),
+    ):
+        tk.Label(shortcuts_tab, text=group_title, font=THEME_FONT_BOLD,
+                 bg=THEME_BG, fg=THEME_FG).grid(
+            row=shortcut_row, column=0, columnspan=2, sticky="w",
+            pady=ui((10, 4)))
+        shortcut_row += 1
+        for action in actions:
+            tip(tk.Label(shortcuts_tab, text=SHORTCUT_LABELS[action],
+                         font=THEME_FONT_SMALL, bg=THEME_BG,
+                         fg=THEME_FG_DIM), "keyboard_shortcuts").grid(
+                row=shortcut_row, column=0, sticky="w", pady=ui(2))
+            tip(tk.Entry(shortcuts_tab, textvariable=shortcut_vars[action],
+                         width=14), "keyboard_shortcuts").grid(
+                row=shortcut_row, column=1, sticky="ew", pady=ui(2))
+            shortcut_row += 1
+
     for body, canvas in (
         (exercise, exercise_canvas), (window_tab, window_canvas),
         (startup, startup_canvas), (images, images_canvas),
-        (advanced, advanced_canvas),
+        (advanced, advanced_canvas), (shortcuts_tab, shortcuts_canvas),
     ):
         bind_wheel(body, canvas)
 
@@ -354,6 +427,7 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     actions.pack(fill="x", padx=ui(20), pady=ui((0, 16)))
 
     def reset():
+        language.set(language_display(DEFAULT_PREFERENCES["language"]))
         opacity.set(DEFAULT_PREFERENCES["exercise_opacity"])
         show_skip_quit.set(int(DEFAULT_PREFERENCES["show_skip_quit"]))
         restrict_close.set(int(DEFAULT_PREFERENCES["restrict_exercise_close"]))
@@ -362,6 +436,8 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         show_cards_in_batch.set(int(DEFAULT_PREFERENCES["show_cards_in_batch"]))
         show_session_batches.set(int(DEFAULT_PREFERENCES["show_session_batches"]))
         status_position.set(DEFAULT_PREFERENCES["status_position"])
+        for action, variable in shortcut_vars.items():
+            variable.set(DEFAULT_KEYBOARD_SHORTCUTS[action])
         remember_geometry.set(int(DEFAULT_PREFERENCES["remember_geometry"]))
         remember_position.set(int(DEFAULT_PREFERENCES["remember_position"]))
         always_on_top.set(int(DEFAULT_PREFERENCES["exercise_always_on_top"]))
@@ -396,6 +472,9 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         except SettingsError as error:
             messagebox.showerror("Invalid default settings", str(error), parent=window)
             return
+        preferences["language"] = language_by_display.get(
+            language.get(), DEFAULT_PREFERENCES["language"])
+        set_language(preferences["language"])
         preferences["exercise_opacity"] = opacity.get()
         preferences["show_skip_quit"] = bool(show_skip_quit.get())
         preferences["restrict_exercise_close"] = bool(restrict_close.get())
@@ -404,6 +483,10 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         preferences["show_cards_in_batch"] = bool(show_cards_in_batch.get())
         preferences["show_session_batches"] = bool(show_session_batches.get())
         preferences["status_position"] = status_position.get()
+        preferences["keyboard_shortcuts"] = {
+            action: normalize_shortcut(variable.get())
+            for action, variable in shortcut_vars.items()
+        }
         preferences["remember_geometry"] = bool(remember_geometry.get())
         preferences["remember_position"] = bool(remember_position.get())
         preferences["exercise_always_on_top"] = bool(always_on_top.get())

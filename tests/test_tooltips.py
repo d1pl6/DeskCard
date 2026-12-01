@@ -4,6 +4,7 @@ import unittest
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
+from src.i18n import tr  # noqa: E402
 from src.ui.helpers.tooltips import (  # noqa: E402
     APP_SETTING_TOOLTIPS, SETTING_TOOLTIPS,
 )
@@ -23,12 +24,12 @@ class TooltipTests(unittest.TestCase):
     def test_every_setting_tooltip_has_text(self):
         for key, text in SETTING_TOOLTIPS.items():
             self.assertIsInstance(text, str, f"non-string tooltip: {key}")
-            self.assertTrue(text.strip(), f"empty tooltip: {key}")
+            self.assertTrue(tr(text).strip(), f"empty tooltip: {key}")
 
     def test_every_app_setting_tooltip_has_text(self):
         for key, text in APP_SETTING_TOOLTIPS.items():
             self.assertIsInstance(text, str, f"non-string tooltip: {key}")
-            self.assertTrue(text.strip(), f"empty tooltip: {key}")
+            self.assertTrue(tr(text).strip(), f"empty tooltip: {key}")
 
     @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a Tk display")
     def test_settings_ui_binds_every_tooltip(self):
@@ -41,7 +42,7 @@ class TooltipTests(unittest.TestCase):
         try:
             app = Application(root)
             bound = set(tooltip_texts(root))
-            missing = set(SETTING_TOOLTIPS.values()) - bound
+            missing = {tr(text) for text in SETTING_TOOLTIPS.values()} - bound
             self.assertEqual(missing, set())
         finally:
             root.destroy()
@@ -66,7 +67,7 @@ class TooltipTests(unittest.TestCase):
             root.after(50, close_dialog)
             show_preferences(root)
             bound = set(collected["texts"])
-            missing = set(APP_SETTING_TOOLTIPS.values()) - bound
+            missing = {tr(text) for text in APP_SETTING_TOOLTIPS.values()} - bound
             self.assertEqual(missing, set())
         finally:
             root.destroy()

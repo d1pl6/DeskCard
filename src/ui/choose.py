@@ -16,12 +16,14 @@ and only scrolls as a last resort, so an image answer never forces a scroll hunt
 import tkinter as tk
 
 try:  # imported as ui.choose
+    from ..i18n import tr
     from .helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from .helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/choose.py
     import sys
@@ -32,12 +34,14 @@ except ImportError:  # started as a script: python src/ui/choose.py
     sys.path.insert(0, str(here))
     sys.path.insert(0, str(src))
     sys.path.insert(0, str(src.parent))
+    from i18n import tr
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from media import image_frame, play_audio
 
 
@@ -327,9 +331,12 @@ class Application:
     """Prompt, choices, and a centred answer sheet after confirming."""
 
     def __init__(self, root, card=None, on_result=None, on_skip=None,
-                 on_quit=None, warnings=(), prompt_listens=0):
+                 on_quit=None, warnings=(), prompt_listens=0, shortcuts=None):
         self.root = root
-        root.title("DeskCard - Choose")
+        root.title(tr(
+            "common.window_title", title=tr("app.title"),
+            exercise=tr("exercise.choose"),
+        ))
         apply_theme(root)
 
         self.card = card or DEFAULT_CARD
@@ -353,19 +360,16 @@ class Application:
         self._prompt_audio_button = None
         self._answer_audio_button = None
 
-        root.bind("<Key-1>", lambda _e: self._pick_key(0))
-        root.bind("<Key-2>", lambda _e: self._pick_key(1))
-        root.bind("<Key-3>", lambda _e: self._pick_key(2))
-        root.bind("<Key-4>", lambda _e: self._pick_key(3))
-        root.bind("<Key-5>", lambda _e: self._pick_key(4))
-        root.bind("<Key-6>", lambda _e: self._pick_key(5))
-        root.bind("<Key-7>", lambda _e: self._pick_key(6))
-        root.bind("<Key-8>", lambda _e: self._pick_key(7))
-        root.bind("<Key-9>", lambda _e: self._pick_key(8))
-        root.bind("<Key-0>", lambda _e: self._pick_key(9))
-        root.bind("<Return>", lambda _e: self._enter())
-        root.bind("<KP_Enter>", lambda _e: self._enter())
-        root.bind("<Escape>", lambda _e: self.on_quit())
+        keys = normalize_shortcut_map(shortcuts)
+        bind_shortcut(root, keys["reveal"], self._enter)
+        bind_shortcut(root, keys["reveal_alt"], self._enter)
+        bind_shortcut(root, keys["quit"], self.on_quit)
+        bind_shortcut(root, keys["skip"], self.on_skip)
+        for index in range(1, 11):
+            bind_shortcut(
+                root, keys[f"choice_{index}"],
+                lambda choice=index - 1: self._pick_key(choice),
+            )
         root.bind("<Configure>", self._on_configure)
         root.bind("<Destroy>", self._on_destroy)
 
@@ -502,7 +506,9 @@ class Application:
         button = self._prompt_audio_button
         if button is not None:
             remaining = max(0, 1 + self.prompt_listens - self.prompt_plays)
-            button.configure(text=f"▶{remaining}" if remaining else "▶")
+            button.configure(text=(
+                tr("common.audio_remaining", count=remaining) if remaining else "▶"
+            ))
         answer = self._answer_audio_button
         if answer is not None:
             answer.configure(state="normal")
@@ -596,12 +602,12 @@ class Application:
         if self._freeze_message:
             return self._freeze_message
         if self._retry_feedback:
-            return "Not quite — try again"
+            return tr("common.hint.retry")
         if self.revealed:
-            return "Enter to continue"
+            return tr("choose.hint.continue")
         if self.selected is None:
-            return "1–9, 0 pick a choice"
-        return "Enter confirms · pick another to change"
+            return tr("choose.hint.pick")
+        return tr("choose.hint.change")
 
     def _sync_state(self):
         """Update only the widgets that change between interactions."""
@@ -650,7 +656,7 @@ class Application:
             if self._warning_label is not None:
                 self._warning_label.pack_forget()
             return
-        text = "⚠ " + " · ".join(self.warnings)
+        text = tr("common.warning_line", warnings=" · ".join(self.warnings))
         if self._warning_label is None:
             self._warning_label = tk.Label(
                 self._footer, text=text, bg=THEME_BG, fg="#d9c04f",
@@ -667,18 +673,18 @@ class Application:
 
         title = tk.Frame(header, bg=THEME_BG)
         title.pack(side="left")
-        tk.Label(title, text="◆ DeskCard", bg=THEME_BG, fg=THEME_ACCENT,
-                 font=THEME_FONT_BOLD).pack(side="left")
-        tk.Label(title, text="  Choose", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT).pack(side="left")
+        tk.Label(title, text=f"◆ {tr('app.title')}", bg=THEME_BG,
+                 fg=THEME_ACCENT, font=THEME_FONT_BOLD).pack(side="left")
+        tk.Label(title, text=f"  {tr('exercise.choose')}", bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT).pack(side="left")
 
         actions = tk.Frame(header, bg=THEME_BG)
         actions.pack(side="right")
         self._skip_button = flat_button(
-            actions, "Skip", command=self.on_skip, kind="ghost")
+            actions, tr("common.skip"), command=self.on_skip, kind="ghost")
         self._skip_button.pack(side="left", padx=ui((0, 6)))
         self._quit_button = flat_button(
-            actions, "Quit", command=self.on_quit, kind="danger")
+            actions, tr("main.quit"), command=self.on_quit, kind="danger")
         self._quit_button.pack(side="left")
 
     def _build_footer(self):
@@ -689,7 +695,8 @@ class Application:
             font=FONT_HINT)
         self._hint_label.pack(side="left")
         self._action_button = flat_button(
-            self._footer, "Confirm", command=self._confirm, kind="accent")
+            self._footer, tr("common.confirm"), command=self._confirm,
+            kind="accent")
         self._action_button.pack(side="right")
 
     # -- body --------------------------------------------------------------
@@ -826,8 +833,8 @@ class Application:
         picked = self.card.choices[self.selected]
         block = tk.Frame(parent, bg=PANEL_BG)
         block.pack(anchor=anchor, pady=ui((8, 0)))
-        tk.Label(block, text="YOU CHOSE", bg=PANEL_BG, fg=THEME_FG_DIM,
-                 font=FONT_META).pack(anchor="w")
+        tk.Label(block, text=tr("choose.chosen"), bg=PANEL_BG,
+                 fg=THEME_FG_DIM, font=FONT_META).pack(anchor="w")
         chosen_label = tk.Label(block, text=picked, bg=WRONG_BG, fg=WRONG_FG,
                                 font=FONT, padx=ui(8), pady=ui(2), wraplength=wrap,
                                 justify="left")
@@ -837,8 +844,9 @@ class Application:
     def _answer_body(self, parent):
         data = self.card
         if self._retry_feedback:
-            tk.Label(parent, text="TRY AGAIN", bg=WRONG_BG, fg=WRONG_FG,
-                     font=FONT_CHIP, padx=ui(12), pady=ui(4)).pack(anchor="center")
+            tk.Label(parent, text=tr("common.try_again"), bg=WRONG_BG,
+                     fg=WRONG_FG, font=FONT_CHIP, padx=ui(12),
+                     pady=ui(4)).pack(anchor="center")
             self._chosen_block(parent, self._answer_wraplength(False), anchor="center")
             return
         has_image = data.has_image
@@ -847,7 +855,10 @@ class Application:
         justify = "left" if has_image else "center"
 
         chip = tk.Label(
-            parent, text="CORRECT" if self.reveal_correct else "WRONG",
+            parent, text=(
+                tr("common.correct") if self.reveal_correct
+                else tr("common.wrong")
+            ),
             bg=SUCCESS_BG if self.reveal_correct else WRONG_BG,
             fg=SUCCESS_FG if self.reveal_correct else WRONG_FG,
             font=FONT_CHIP, padx=ui(12), pady=ui(4),
@@ -855,7 +866,7 @@ class Application:
         chip.pack(anchor="center")
 
         if not self.reveal_correct:
-            tk.Label(parent, text="CORRECT ANSWER", bg=PANEL_BG,
+            tk.Label(parent, text=tr("common.correct_answer"), bg=PANEL_BG,
                      fg=THEME_FG_DIM, font=FONT_META).pack(
                 anchor="center", pady=ui((8, 0)))
 

@@ -5,8 +5,6 @@
 - [x] Write
 - [x] Tooltips
 - [x] Settings
-    - Custom keyboard shortcuts
-    - Language / locale
     - Show next card in...
     - Theme change
 - [ ] Editor

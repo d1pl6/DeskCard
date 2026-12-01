@@ -12,6 +12,7 @@ images are shown with Pillow when available.
 import tkinter as tk
 
 try:  # imported as ui.write
+    from ..i18n import tr
     from ..session import matches_answer
     from .helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
@@ -19,6 +20,7 @@ try:  # imported as ui.write
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from .helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/write.py
     import sys
@@ -29,6 +31,7 @@ except ImportError:  # started as a script: python src/ui/write.py
     sys.path.insert(0, str(here))
     sys.path.insert(0, str(src))
     sys.path.insert(0, str(src.parent))
+    from i18n import tr
     from session import matches_answer
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
@@ -36,6 +39,7 @@ except ImportError:  # started as a script: python src/ui/write.py
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from media import image_frame, play_audio
 
 
@@ -112,9 +116,12 @@ class Application:
     """Prompt, a text entry, and the configured-match result sheet."""
 
     def __init__(self, root, card=None, on_result=None, on_skip=None,
-                 on_quit=None, warnings=(), prompt_listens=0):
+                 on_quit=None, warnings=(), prompt_listens=0, shortcuts=None):
         self.root = root
-        root.title("DeskCard - Write")
+        root.title(tr(
+            "common.window_title", title=tr("app.title"),
+            exercise=tr("exercise.write"),
+        ))
         apply_theme(root)
 
         self.card = card or DEFAULT_CARD
@@ -138,9 +145,11 @@ class Application:
         self._prompt_audio_button = None
         self._answer_audio_button = None
 
-        root.bind("<Return>", lambda _e: self._enter())
-        root.bind("<KP_Enter>", lambda _e: self._enter())
-        root.bind("<Escape>", lambda _e: self.on_quit())
+        keys = normalize_shortcut_map(shortcuts)
+        bind_shortcut(root, keys["reveal"], self._enter)
+        bind_shortcut(root, keys["reveal_alt"], self._enter)
+        bind_shortcut(root, keys["quit"], self.on_quit)
+        bind_shortcut(root, keys["skip"], self.on_skip)
         root.bind("<Configure>", self._on_configure)
         root.bind("<Destroy>", self._on_destroy)
 
@@ -266,7 +275,9 @@ class Application:
         button = self._prompt_audio_button
         if button is not None:
             remaining = max(0, 1 + self.prompt_listens - self.prompt_plays)
-            button.configure(text=f"▶{remaining}" if remaining else "▶")
+            button.configure(text=(
+                tr("common.audio_remaining", count=remaining) if remaining else "▶"
+            ))
         answer = self._answer_audio_button
         if answer is not None:
             answer.configure(state="normal")
@@ -376,12 +387,11 @@ class Application:
         if self._freeze_message:
             return self._freeze_message
         if self._retry_feedback:
-            return "Not quite — try again"
+            return tr("common.hint.retry")
         hints = {
-            "exact": "Type the exact answer, then press Enter to confirm",
-            "relaxed": "Type the answer, then press Enter to confirm",
-            "ignore_diacritics": (
-                "Type the answer (accents ignored), then press Enter to confirm"),
+            "exact": tr("write.hint.exact"),
+            "relaxed": tr("write.hint.relaxed"),
+            "ignore_diacritics": tr("write.hint.ignore_diacritics"),
         }
         return hints.get(self.card.answer_match, hints["exact"])
 
@@ -427,7 +437,7 @@ class Application:
             if self._warning_label is not None:
                 self._warning_label.pack_forget()
             return
-        text = "⚠ " + " · ".join(self.warnings)
+        text = tr("common.warning_line", warnings=" · ".join(self.warnings))
         if self._warning_label is None:
             self._warning_label = tk.Label(
                 self._footer, text=text, bg=THEME_BG, fg="#d9c04f",
@@ -443,17 +453,17 @@ class Application:
         header.pack(fill="x", padx=ui(28), pady=ui((14, 4)))
         title = tk.Frame(header, bg=THEME_BG)
         title.pack(side="left")
-        tk.Label(title, text="◆ DeskCard", bg=THEME_BG, fg=THEME_ACCENT,
-                 font=THEME_FONT_BOLD).pack(side="left")
-        tk.Label(title, text="  Write", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT).pack(side="left")
+        tk.Label(title, text=f"◆ {tr('app.title')}", bg=THEME_BG,
+                 fg=THEME_ACCENT, font=THEME_FONT_BOLD).pack(side="left")
+        tk.Label(title, text=f"  {tr('exercise.write')}", bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT).pack(side="left")
         actions = tk.Frame(header, bg=THEME_BG)
         actions.pack(side="right")
         self._skip_button = flat_button(
-            actions, "Skip", command=self.on_skip, kind="ghost")
+            actions, tr("common.skip"), command=self.on_skip, kind="ghost")
         self._skip_button.pack(side="left", padx=ui((0, 6)))
         self._quit_button = flat_button(
-            actions, "Quit", command=self.on_quit, kind="danger")
+            actions, tr("main.quit"), command=self.on_quit, kind="danger")
         self._quit_button.pack(side="left")
 
     def _build_footer(self):
@@ -465,7 +475,8 @@ class Application:
         )
         self._hint_label.pack(side="left")
         self._confirm_button = flat_button(
-            self._footer, "Confirm", command=self._confirm, kind="accent")
+            self._footer, tr("common.confirm"), command=self._confirm,
+            kind="accent")
         self._confirm_button.pack(side="right")
 
     # -- body --------------------------------------------------------------
@@ -529,8 +540,8 @@ class Application:
         box = tk.Frame(inner, bg=PANEL_BG)
         box.pack(anchor="center", pady=ui((40, 0)))
 
-        tk.Label(box, text="YOUR ANSWER", bg=PANEL_BG, fg=THEME_FG_DIM,
-                 font=FONT_META).pack(anchor="w")
+        tk.Label(box, text=tr("write.answer_heading"), bg=PANEL_BG,
+                 fg=THEME_FG_DIM, font=FONT_META).pack(anchor="w")
         entry = tk.Entry(
             box, font=FONT_ENTRY, width=42, bg="#292929", fg=THEME_FG,
             insertbackground=THEME_FG, relief="flat", highlightthickness=1,
@@ -564,7 +575,7 @@ class Application:
             inner, text="", font=FONT_CHIP, padx=ui(12), pady=ui(4))
         self._chip_label.pack(anchor="center")
         self._caption_label = tk.Label(
-            inner, text="CORRECT ANSWER", bg=PANEL_BG,
+            inner, text=tr("common.correct_answer"), bg=PANEL_BG,
             fg=THEME_FG_DIM, font=FONT_META)
 
         self._answer_block = tk.Frame(inner, bg=PANEL_BG)
@@ -600,7 +611,11 @@ class Application:
         # An intermediate retry must not give the answer away; only the final
         # failure (or a timeout) shows the expected text.
         hide_answer = bool(self._retry_feedback) and not correct
-        chip = "CORRECT" if correct else "TRY AGAIN" if hide_answer else "WRONG"
+        chip = (
+            tr("common.correct") if correct
+            else tr("common.try_again") if hide_answer
+            else tr("common.wrong")
+        )
         self._chip_label.configure(
             text=chip,
             bg=SUCCESS_BG if correct else WRONG_BG,
@@ -613,7 +628,7 @@ class Application:
         if self._answer_sub_label is not None:
             self._answer_sub_label.configure(wraplength=wrap)
         self._typed_label.configure(
-            text=f"YOU TYPED: {self.typed}", wraplength=wrap)
+            text=tr("write.typed", text=self.typed), wraplength=wrap)
         if hide_answer:
             self._caption_label.pack_forget()
             self._answer_block.pack_forget()

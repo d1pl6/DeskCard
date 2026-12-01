@@ -8,12 +8,14 @@ Run it:
 import tkinter as tk
 
 try:  # imported as ui.anki
+    from ..i18n import tr
     from .helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from .helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from ..config.loader import SCORE_DELTAS
     from .media import image_frame, play_audio
 except ImportError:  # started as a script: python src/ui/anki.py
@@ -25,12 +27,14 @@ except ImportError:  # started as a script: python src/ui/anki.py
     sys.path.insert(0, str(here))
     sys.path.insert(0, str(src))
     sys.path.insert(0, str(src.parent))
+    from i18n import tr
     from helpers.theme import (
         THEME_ACCENT, THEME_ACCENT_FG, THEME_ACCENT_HOVER, THEME_BG,
         THEME_DANGER, THEME_DANGER_HOVER, THEME_FG, THEME_FG_DIM,
         THEME_FONT_BOLD, THEME_FONT_FAMILY, THEME_FONT_SMALL,
         apply_theme, ui,
     )
+    from helpers.shortcuts import bind_shortcut, normalize_shortcut_map
     from config.loader import SCORE_DELTAS
     from media import image_frame, play_audio
 
@@ -51,11 +55,11 @@ FONT_HINT = (THEME_FONT_FAMILY, 9)
 FONT_META = (THEME_FONT_FAMILY, 8)
 
 GRADE_STYLES = {
-    "impossible": ("Impossible", THEME_DANGER, THEME_DANGER_HOVER),
-    "hard": ("Hard", "#5a5a5a", "#6a6a6a"),
-    "medium": ("Medium", "#4a6b8a", "#5a7b9a"),
-    "light": ("Light", "#4a8a6b", "#5a9a7b"),
-    "easy": ("Easy", SUCCESS_BG, "#3f7b56"),
+    "impossible": (THEME_DANGER, THEME_DANGER_HOVER),
+    "hard": ("#5a5a5a", "#6a6a6a"),
+    "medium": ("#4a6b8a", "#5a7b9a"),
+    "light": ("#4a8a6b", "#5a9a7b"),
+    "easy": (SUCCESS_BG, "#3f7b56"),
 }
 
 
@@ -113,9 +117,12 @@ class Application:
     """Show the front, reveal the back, then self-grade the card."""
 
     def __init__(self, root, card=None, on_grade=None, on_skip=None,
-                 on_quit=None, warnings=(), score_deltas=None):
+                 on_quit=None, warnings=(), score_deltas=None, shortcuts=None):
         self.root = root
-        root.title("DeskCard - Anki")
+        root.title(tr(
+            "common.window_title", title=tr("app.title"),
+            exercise=tr("exercise.anki"),
+        ))
         apply_theme(root)
 
         self.score_deltas = dict(SCORE_DELTAS)
@@ -124,8 +131,8 @@ class Application:
                 if grade in GRADE_STYLES:
                     self.score_deltas[grade] = int(delta)
         self.grade_rows = [
-            (label, self.score_deltas[grade], bg, hover)
-            for grade, (label, bg, hover) in GRADE_STYLES.items()
+            (grade, self.score_deltas[grade], bg, hover)
+            for grade, (bg, hover) in GRADE_STYLES.items()
         ]
 
         self.card = card or DEFAULT_CARD
@@ -141,16 +148,18 @@ class Application:
         self._resize_job = None
         self._auto_played = set()
 
-        root.bind("<Return>", lambda _e: self._enter())
-        root.bind("<KP_Enter>", lambda _e: self._enter())
-        root.bind("<space>", lambda _e: self._enter())
-        root.bind("<Escape>", lambda _e: self.on_quit())
-        # Grade with 1–5 (main row or keypad) as a keyboard-only alternative
-        # to clicking a button. Grades are ignored until the back is revealed.
-        for number, row in enumerate(self.grade_rows, start=1):
-            grade = row[0]
-            root.bind(f"<Key-{number}>", lambda _e, g=grade: self._grade(g))
-            root.bind(f"<KP_{number}>", lambda _e, g=grade: self._grade(g))
+        keys = normalize_shortcut_map(shortcuts)
+        bind_shortcut(root, keys["reveal"], self._enter)
+        bind_shortcut(root, keys["reveal_alt"], self._enter)
+        bind_shortcut(root, keys["quit"], self.on_quit)
+        bind_shortcut(root, keys["skip"], self.on_skip)
+        for grade, row in zip(
+            ("impossible", "hard", "medium", "light", "easy"), self.grade_rows,
+        ):
+            bind_shortcut(
+                root, keys[f"grade_{grade}"],
+                lambda _grade=row[0]: self._grade(_grade),
+            )
         root.bind("<Configure>", self._on_configure)
         root.bind("<Destroy>", self._on_destroy)
 
@@ -299,10 +308,13 @@ class Application:
         if self._freeze_message:
             return self._freeze_message
         if self.locked and self.last_grade is not None:
-            return f"Graded {self.last_grade}"
+            return tr(
+                "anki.hint.graded",
+                grade=tr(f"anki.grade.{self.last_grade}"),
+            )
         if self.revealed:
-            return "Grade with 1–5 or click a button"
-        return "Enter or Space shows the answer"
+            return tr("anki.hint.grade")
+        return tr("anki.hint.reveal")
 
     def _sync_state(self):
         """Apply the small set of changing properties without rebuilding."""
@@ -345,7 +357,7 @@ class Application:
             if self._warning_label is not None:
                 self._warning_label.pack_forget()
             return
-        text = "⚠ " + " · ".join(self.warnings)
+        text = tr("common.warning_line", warnings=" · ".join(self.warnings))
         if self._warning_label is None:
             self._warning_label = tk.Label(
                 self._footer, text=text, bg=THEME_BG, fg="#d9a54f",
@@ -362,18 +374,18 @@ class Application:
 
         title = tk.Frame(header, bg=THEME_BG)
         title.pack(side="left")
-        tk.Label(title, text="◆ DeskCard", bg=THEME_BG, fg=THEME_ACCENT,
-                 font=THEME_FONT_BOLD).pack(side="left")
-        tk.Label(title, text="  Anki", bg=THEME_BG, fg=THEME_FG_DIM,
-                 font=FONT).pack(side="left")
+        tk.Label(title, text=f"◆ {tr('app.title')}", bg=THEME_BG,
+                 fg=THEME_ACCENT, font=THEME_FONT_BOLD).pack(side="left")
+        tk.Label(title, text=f"  {tr('exercise.anki')}", bg=THEME_BG,
+                 fg=THEME_FG_DIM, font=FONT).pack(side="left")
 
         actions = tk.Frame(header, bg=THEME_BG)
         actions.pack(side="right")
         self._skip_button = flat_button(
-            actions, "Skip", command=self.on_skip, kind="ghost")
+            actions, tr("common.skip"), command=self.on_skip, kind="ghost")
         self._skip_button.pack(side="left", padx=ui((0, 6)))
         self._quit_button = flat_button(
-            actions, "Quit", command=self.on_quit, kind="danger")
+            actions, tr("main.quit"), command=self.on_quit, kind="danger")
         self._quit_button.pack(side="left")
 
     def _wraplength(self):
@@ -442,11 +454,13 @@ class Application:
         self._grade_frame = tk.Frame(body, bg=THEME_BG)
         for column in range(len(self.grade_rows)):
             self._grade_frame.columnconfigure(column, weight=1, uniform="grade")
-        for column, (label, delta, bg, hover) in enumerate(self.grade_rows):
+        for column, (grade, delta, bg, hover) in enumerate(self.grade_rows):
             sign = "+" if delta > 0 else ""
+            label = tr(f"anki.grade.{grade}")
             button = flat_button(
-                self._grade_frame, f"{label}\n{sign}{delta}",
-                command=lambda grade=label: self._grade(grade),
+                self._grade_frame,
+                tr("anki.grade.button", label=label, delta=f"{sign}{delta}"),
+                command=lambda _grade=grade: self._grade(_grade),
                 kind="ghost", small=False,
                 bg=bg, activebackground=hover, fg="#ffffff",
                 takefocus=1,
@@ -455,7 +469,7 @@ class Application:
             self._grade_buttons.append(button)
 
         self._show_button = flat_button(
-            body, "Show Answer", command=self._reveal, kind="accent")
+            body, tr("anki.reveal"), command=self._reveal, kind="accent")
 
     def _reveal(self):
         self.revealed = True
