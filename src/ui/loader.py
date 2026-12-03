@@ -503,41 +503,44 @@ class Application:
         add_tooltip(self.header_about, SETTING_TOOLTIPS["about"])
 
 
-    # Load desk
-        self.desk = tk.Frame(root, borderwidth=1, relief=tk.GROOVE)
-        self.desk.pack(fill="x")
-        self.desk.columnconfigure(0, weight=1)
+    # Load deck
+        self.deck = tk.Frame(root, borderwidth=1, relief=tk.GROOVE)
+        self.deck.pack(fill="x")
+        self.deck.columnconfigure(0, weight=1)
 
-        self.desk_label = tk.Label(self.desk, text="Load deck", font=THEME_FONT_TITLE)
-        self.desk_label.grid(column=0, row=0, sticky="w")
+        self.deck_label = tk.Label(self.deck, text="Load deck", font=THEME_FONT_TITLE)
+        self.deck_label.grid(column=0, row=0, sticky="w")
 
-        self.desk_middle = tk.Frame(self.desk)
-        self.desk_middle.grid(column=0, row=1, sticky="ew", pady=ui(10))
-        self.desk_middle.columnconfigure(0, weight=1)
+        self.deck_middle = tk.Frame(self.deck)
+        self.deck_middle.grid(column=0, row=1, sticky="ew", pady=ui(10))
+        self.deck_middle.columnconfigure(0, weight=1)
 
-        self.desk_entry = tk.Entry(self.desk_middle, borderwidth=1, relief=tk.SOLID)
-        self.desk_entry.grid(column=0, row=0, sticky="ew", padx=ui((0, 10)))
-        self.desk_entry.bind("<Return>", self.on_desk_entry_submit)
-        self.desk_entry.bind("<KP_Enter>", self.on_desk_entry_submit)
-        add_tooltip(self.desk_entry, SETTING_TOOLTIPS["deck_entry"])
+        self.deck_entry = tk.Entry(self.deck_middle, borderwidth=1, relief=tk.SOLID)
+        self.deck_entry.grid(column=0, row=0, sticky="ew", padx=ui((0, 10)))
+        self.deck_entry.bind("<Return>", self.on_deck_entry_submit)
+        self.deck_entry.bind("<KP_Enter>", self.on_deck_entry_submit)
+        add_tooltip(self.deck_entry, SETTING_TOOLTIPS["deck_entry"])
 
-        self.desk_browse = tk.Button(self.desk_middle, text="Browse deck", command=self.on_desk_browse)
-        self.desk_browse.grid(column=1, row=0, sticky="e")
-        add_tooltip(self.desk_browse, SETTING_TOOLTIPS["browse_deck"])
+        self.deck_browse = tk.Button(self.deck_middle, text="Browse deck", command=self.on_deck_browse)
+        self.deck_browse.grid(column=1, row=0, sticky="e")
+        add_tooltip(self.deck_browse, SETTING_TOOLTIPS["browse_deck"])
 
-        self.desk_actions = tk.Frame(self.desk)
-        self.desk_actions.grid(column=0, row=2, sticky="ew")
-        self.desk_actions.columnconfigure(1, weight=1)
+        self.deck_actions = tk.Frame(self.deck)
+        self.deck_actions.grid(column=0, row=2, sticky="ew")
+        self.deck_actions.columnconfigure(1, weight=1)
 
-        self.desk_edit = tk.Button(self.desk_actions, text="Edit deck", command=self.on_desk_edit)
-        self.desk_edit.grid(column=0, row=0, sticky="w")
-        add_tooltip(self.desk_edit, SETTING_TOOLTIPS["edit_deck"])
+        self.deck_edit = tk.Button(self.deck_actions, text="Edit deck", command=self.on_deck_edit)
+        self.deck_edit.grid(column=0, row=0, sticky="w")
+        add_tooltip(self.deck_edit, SETTING_TOOLTIPS["edit_deck"])
 
-        self.desk_status = tk.Label(self.desk_actions, text="No deck selected")
-        self.desk_status.grid(column=1, row=0, sticky="e")
-        add_tooltip(self.desk_status, SETTING_TOOLTIPS["deck_status"])
+        self.deck_new = tk.Button(self.deck_actions, text="Create new deck", command=self.on_deck_new)
+        self.deck_new.grid(column=1, row=0, sticky="w", padx=ui((6, 0)))
 
-        self.recent_frame = tk.Frame(self.desk)
+        self.deck_status = tk.Label(self.deck_actions, text="No deck selected")
+        self.deck_status.grid(column=1, row=0, sticky="e")
+        add_tooltip(self.deck_status, SETTING_TOOLTIPS["deck_status"])
+
+        self.recent_frame = tk.Frame(self.deck)
         self.recent_frame.grid(column=0, row=3, sticky="ew", pady=ui((6, 0)))
         self.recent_frame.columnconfigure(1, weight=1)
         self.recent_label = tk.Label(self.recent_frame, text="Recent decks", font=THEME_FONT_SMALL)
@@ -706,11 +709,11 @@ class Application:
                     notes.append("Last deck unavailable")
 
         if notes:
-            current = self.desk_status.cget("text")
+            current = self.deck_status.cget("text")
             text = " · ".join(notes)
             if current:
                 text = f"{text} · {current}"
-            self.desk_status.configure(text=text)
+            self.deck_status.configure(text=text)
 
     def _set_start_enabled(self, enabled):
         """Start is usable only with a deck loaded; grey it out otherwise."""
@@ -935,7 +938,7 @@ class Application:
     def on_header_about(self):
         show_about(self.root)
 
-    def on_desk_browse(self):
+    def on_deck_browse(self):
         path = filedialog.askopenfilename(
             parent=self.root,
             title="Choose a deck file",
@@ -945,7 +948,7 @@ class Application:
             return
         self._load_deck(path)
 
-    def on_desk_entry_submit(self, _event=None):
+    def on_deck_entry_submit(self, _event=None):
         """Enter in the deck field loads the typed path."""
         self._load_typed_deck()
         return "break"
@@ -959,13 +962,13 @@ class Application:
             return
         if widget.winfo_toplevel() is not self.root:
             return
-        if str(widget).startswith(str(self.desk_entry)) or widget is self.desk_browse:
+        if str(widget).startswith(str(self.deck_entry)) or widget is self.deck_browse:
             return
         self._load_typed_deck()
 
     def _load_typed_deck(self):
         """Load the deck field's path when it is non-empty and differs from the loaded one."""
-        text = self.desk_entry.get().strip()
+        text = self.deck_entry.get().strip()
         if not text or text == self._loaded_deck_text():
             return
         self._load_deck(text)
@@ -980,17 +983,17 @@ class Application:
             config = load_config(path)
         except ConfigError as error:
             # Keep the deck that is already loaded: a typo must not throw it away.
-            self._set_entry(self.desk_entry, self._loaded_deck_text())
+            self._set_entry(self.deck_entry, self._loaded_deck_text())
             log_error(f"cannot load deck {path}: {error}")
             if not quiet:
                 messagebox.showerror("Cannot load deck", str(error), parent=self.root)
             return False
 
         self.config = config
-        self._set_entry(self.desk_entry, str(config.path))
+        self._set_entry(self.deck_entry, str(config.path))
         self._fill_categories(config)
         self._pending_categories = {}
-        self.desk_status.configure(text=self._describe(config))
+        self.deck_status.configure(text=self._describe(config))
         self._refresh_content_locks()
         self._set_start_enabled(True)
         recent_changed = remember_recent_deck(self.preferences, config.path)
@@ -1008,9 +1011,9 @@ class Application:
     def _clear_deck(self):
         """Forget the current deck and go back to the empty state."""
         self.config = None
-        self._set_entry(self.desk_entry, "")
+        self._set_entry(self.deck_entry, "")
         self._fill_categories(None)
-        self.desk_status.configure(text="No deck selected")
+        self.deck_status.configure(text="No deck selected")
         self._refresh_content_locks()
         self._set_start_enabled(False)
 
@@ -1102,7 +1105,11 @@ class Application:
             text += f"\n…and {len(messages) - limit} more."
         messagebox.showwarning(title, text, parent=self.root)
 
-    def on_desk_edit(self):
+    def on_deck_edit(self):
+        # TODO
+        pass
+
+    def on_deck_new(self):
         # TODO
         pass
 

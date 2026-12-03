@@ -1,5 +1,5 @@
 __pycache__/
-desks/
+decks/
 .pytest_cache/
 build/
 *egg-info/

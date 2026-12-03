@@ -6,13 +6,13 @@
       "front": {
         "text": "Hello",
         "sub": "/hɛˈloʊ/",
-        "audio": "desks/audio/en/greetings/hello.mp3"
+        "audio": "decks/audio/en/greetings/hello.mp3"
       },
       "back": {
         "text": "Hola",
         "sub": "ˈoʊlɑː",
-        "audio": "desks/audio/es/greetings/hola.mp3",
-        "image": "desks/image/greetings/hello.png"
+        "audio": "decks/audio/es/greetings/hola.mp3",
+        "image": "decks/image/greetings/hello.png"
       },
       "last-reviewed": "2026-11-18T03:50:24Z",
       "easy": 21,

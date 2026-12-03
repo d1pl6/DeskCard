@@ -8,6 +8,14 @@
     - Show next card in...
     - Theme change
 - [ ] Editor
+    - Inline cell editing; bulk select/edit/delete.
+    - Drag-and-drop reordering and moving.
+    - Undo/redo and version history.
+    - Per-deck column layouts (v1: one global layout).
+    - Media picker with thumbnails / drag-drop files.
+    - Find-and-replace, tags, card templates, deck merge/import/export.
+    - Auto-fix validator actions.
+    - Live external file watching; multi-deck tabs.
+    - Statistics dashboard.
 - [ ] TTS
-- [x] Loader (UI) should lock text/audio/image if errors occured in loaded desk
 - [ ] SQLite support
