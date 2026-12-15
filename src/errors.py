@@ -7,3 +7,11 @@ class ConfigError(Exception):
 
 class SettingsError(Exception):
     """A settings value is malformed and the session cannot be built from it."""
+
+
+class EditorError(Exception):
+    """A deck edit could not be applied (invalid name, duplicate id, write failure)."""
+
+
+class EditorConflict(EditorError):
+    """The deck file changed on disk after the editor opened it."""

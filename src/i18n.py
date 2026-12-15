@@ -116,6 +116,7 @@ DEFAULT_STRINGS: dict[str, str] = {
     "preferences.tab_startup": "Startup",
     "preferences.tab_images": "Images",
     "preferences.tab_advanced": "Advanced",
+    "preferences.tab_editor": "Editor",
     "preferences.tab_shortcuts": "Shortcuts",
     "preferences.window_geometry": "Remember window geometry",
     "preferences.window_position": "Remember window position / monitor",
@@ -205,7 +206,10 @@ DEFAULT_STRINGS: dict[str, str] = {
     "tooltip.setting.deck_status": (
         "Shows card/category counts and load warnings for the current deck."
     ),
-    "tooltip.setting.edit_deck": "Planned: open the selected deck in an editor.",
+    "tooltip.setting.edit_deck": "Open the loaded deck in the deck editor.",
+    "tooltip.setting.new_deck": (
+        "Create an empty deck file and open it in the deck editor."
+    ),
     "tooltip.setting.settings": "Open app preferences.",
     "tooltip.setting.about": "Show version and about information.",
     "tooltip.setting.quit": "Close DeskCard immediately.",
@@ -382,6 +386,56 @@ DEFAULT_STRINGS: dict[str, str] = {
     "tooltip.app.preferences.reset": (
         "Restore every field in this dialog to its default. Press Save to persist."
     ),
+    "tooltip.app.editor_column_layout": (
+        "Share one set of visible columns across decks, or remember a separate "
+        "set for each deck."
+    ),
+    "tooltip.app.editor_columns": (
+        "Columns shown in the deck editor's card table. Category, id, front "
+        "text and back text are visible by default."
+    ),
+    "tooltip.app.editor_reset_columns": (
+        "Show the default columns for the selected layout."
+    ),
+    # --- tooltips: deck editor ----------------------------------------------
+    "tooltip.editor.add_category": "Add a category to this deck.",
+    "tooltip.editor.rename_category": "Rename the selected category.",
+    "tooltip.editor.delete_category": (
+        "Delete the selected category. Its cards can be moved first."
+    ),
+    "tooltip.editor.move_all_cards": (
+        "Move every card from the selected category to another category."
+    ),
+    "tooltip.editor.category_enabled": (
+        "Include this category in study sessions."
+    ),
+    "tooltip.editor.add_card": "Add a card to the selected category.",
+    "tooltip.editor.duplicate_card": (
+        "Copy the selected card without its review progress."
+    ),
+    "tooltip.editor.delete_card": "Delete the selected card.",
+    "tooltip.editor.move_card": "Move the selected card to another category.",
+    "tooltip.editor.reset_progress": (
+        "Clear the selected card's score, counters and last-reviewed date."
+    ),
+    "tooltip.editor.save": (
+        "Validate and save the deck. A .bak copy of the previous file is kept."
+    ),
+    "tooltip.editor.cancel": "Close the editor without saving.",
+    "tooltip.editor.validate": "Check the whole deck and list its problems.",
+    "tooltip.editor.columns": "Choose which table columns are visible.",
+    "tooltip.editor.search": "Filter cards by any value, including hidden columns.",
+    "tooltip.editor.play_audio": "Play this face's audio file.",
+    "tooltip.editor.stop_audio": "Stop audio playback.",
+    "tooltip.editor.preview_image": "Open this face's image in a new window.",
+    "tooltip.editor.face_audio": "Audio path, relative to the deck file.",
+    "tooltip.editor.face_image": "Image path, relative to the deck file.",
+    "tooltip.editor.card_id": "Card id. Must be unique across the whole deck.",
+    "tooltip.editor.face_text": "Main text for this side of the card.",
+    "tooltip.editor.face_sub": (
+        "Supplemental line shown with this side, when the exercise settings allow it."
+    ),
+    "tooltip.editor.category_filter": "Show cards from one category only.",
     "tooltip.app.score_delta.impossible": (
         "Score change when you grade a card Impossible."
     ),

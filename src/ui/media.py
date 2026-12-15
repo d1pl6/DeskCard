@@ -152,7 +152,7 @@ def play_audio(path):
         _SOUND = backend.mixer.Sound(str(path))
         _SOUND.play()
         return True
-    except backend.error as error:
+    except (backend.error, OSError, UnicodeError, ValueError) as error:
         raise RuntimeError(
             tr("media.audio.failed", path=path, error=error)
         ) from error
@@ -165,6 +165,13 @@ def stop_audio():
         backend.mixer.stop()
     global _SOUND
     _SOUND = None
+
+
+def forget_image(path):
+    """Drop cached sizes of one file so a replaced image reloads from disk."""
+    prefix = str(path)
+    for key in [key for key in _IMAGE_CACHE if key[0] == prefix]:
+        del _IMAGE_CACHE[key]
 
 
 def audio_busy():
@@ -220,7 +227,7 @@ def load_image(path, max_size=(240, 150)):
             if image.mode != target_mode:
                 image = image.convert(target_mode)
             photo = image_tk.PhotoImage(image)
-    except (OSError, ValueError):
+    except (OSError, UnicodeError, ValueError, tk.TclError):
         return None
     _IMAGE_CACHE[key] = photo
     while len(_IMAGE_CACHE) > _IMAGE_CACHE_LIMIT:

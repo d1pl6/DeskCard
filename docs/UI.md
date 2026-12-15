@@ -11,3 +11,6 @@
 - Do end the main window title with a dot so title-based window rules (for example under Hyprland) can float it.
 - Do keep exercise windows non-transient while the main window is withdrawn: a transient child of a withdrawn window never becomes viewable.
 - Do anchor the exercise status row to the header or footer and keep `time passed:` tied to the current card, so it resets with each new card and matches the answer time limit.
+- Do use a `ttk.Treeview` inside a bordered frame with its own scrollbars for long card lists; edit one selected record in a detail pane instead of putting a widget in every cell.
+- Do keep column visibility and sort order in the UI only: filtering, sorting or hiding a column must not mark a deck dirty.
+- Do put editor-only tooltip keys in `EDITOR_TOOLTIPS`, not `SETTING_TOOLTIPS`; the main-window tooltip test binds every key in the latter.

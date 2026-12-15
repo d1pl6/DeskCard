@@ -105,6 +105,23 @@ class AppPreferencesTests(unittest.TestCase):
             self.assertEqual(loaded["last_deck"], "")
             self.assertEqual(loaded["last_settings"], "")
 
+    def test_old_per_deck_layouts_keep_the_newest_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "prefs.json"
+            limit = app_preferences.PER_DECK_LAYOUT_LIMIT
+            layouts = {
+                f"deck-{index}.json": [] for index in range(limit + 5)
+            }
+            path.write_text(
+                json.dumps({"editor_deck_columns": layouts}), encoding="utf-8")
+
+            loaded = app_preferences.load_preferences(path)
+
+            kept = loaded["editor_deck_columns"]
+            self.assertEqual(len(kept), limit)
+            self.assertNotIn("deck-0.json", kept)
+            self.assertIn(f"deck-{limit + 4}.json", kept)
+
     def test_language_preference(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -470,7 +487,7 @@ class NewPreferenceBehaviourTests(unittest.TestCase):
                 root.withdraw()
                 try:
                     app = Application(root)
-                    self.assertEqual(app.desk_entry.get(), str(deck))
+                    self.assertEqual(app.deck_entry.get(), str(deck))
                     self.assertEqual(app.global_time_entry.get(), "7s")
                     self.assertEqual(app.settings_path, str(settings))
                     self.assertIsNotNone(app.config)

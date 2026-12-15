@@ -765,18 +765,15 @@ class Session:
                     if limit is not None and shown < limit and message not in self.warnings:
                         self.warnings.append(message)
                 return
-            # A Connect round consumes a whole batch even though it shows
-            # several cards. Fetching first avoids a delay after the end.
-            if in_batch == 0 or presentation.exercise == "connect":
+            # Connect shows several pairs at once, but it still counts toward
+            # the batch by card count so it does not interrupt a mid-batch run.
+            if in_batch == 0:
                 yield Delay(self._delay_seconds())
             yield presentation
             shown += len(presentation.card_ids)
-            if presentation.exercise == "connect":
+            in_batch += len(presentation.card_ids)
+            if in_batch >= global_.batch_size:
                 in_batch = 0
-            else:
-                in_batch += len(presentation.card_ids)
-                if in_batch >= global_.batch_size:
-                    in_batch = 0
 
     def __iter__(self) -> Iterator[Delay | Presentation]:
         return self.presentations()

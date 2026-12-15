@@ -6,12 +6,18 @@
 - [x] Tooltips
 - [x] Settings
     - Show next card in...
-    - Theme change
-- [ ] Editor
+    - Theme change (fix theme before this (button borders, selector))
+- [x] Editor
+- Editor follow-ups
+    - Ctrl+Shift+N new category
+    - Ctrl+E edit card ("Add card" window)
+    - Ctrl+R rename
+    - Ctrl+I validate
+    - Ctrl+H help window with keybinds
+    - Edit keybinds for Editor in Editor in settings
     - Inline cell editing; bulk select/edit/delete.
     - Drag-and-drop reordering and moving.
     - Undo/redo and version history.
-    - Per-deck column layouts (v1: one global layout).
     - Media picker with thumbnails / drag-drop files.
     - Find-and-replace, tags, card templates, deck merge/import/export.
     - Auto-fix validator actions.
@@ -19,3 +25,9 @@
     - Statistics dashboard.
 - [ ] TTS
 - [ ] SQLite support
+- Other
+    - [ ] Anki/Choose/Connect/Write Text/Audio/Image counters
+        - [ ] Year, 6/3/1 Month, Week Graphs
+    - [ ] Per-exercise goals
+    - [ ] Monthly/Weekly/Daily goal
+    - [ ] "Continue"

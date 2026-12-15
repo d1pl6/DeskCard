@@ -82,10 +82,37 @@ def shortcut_sequences(sequence):
     return tuple(dict.fromkeys(sequences))
 
 
+_TEXT_INPUT_CLASSES = {
+    "Entry", "TEntry", "Text", "Spinbox", "TSpinbox", "TCombobox",
+}
+_COMMAND_KEYSYMS = {
+    "Return", "KP_Enter", "Escape", "Tab", "BackSpace", "Delete",
+    "Up", "Down", "Left", "Right", "Home", "End", "Prior", "Next",
+}
+
+
 def bind_shortcut(widget, sequence, command):
     """Bind ``command`` to a shortcut, returning the sequences installed."""
     installed = []
+
+    def handler(event, callback=command):
+        w = getattr(event, "widget", None)
+        try:
+            cls = w.winfo_class() if w is not None else ""
+        except Exception:
+            cls = ""
+        if cls in _TEXT_INPUT_CLASSES:
+            state = getattr(event, "state", 0) or 0
+            ctrl = bool(state & 0x4)
+            alt = bool(state & 0x8) or bool(state & 0x80)
+            keysym = getattr(event, "keysym", "")
+            # Let modified/command shortcuts through; don't steal plain typing.
+            if not (ctrl or alt) and keysym not in _COMMAND_KEYSYMS:
+                return None
+        callback()
+        return "break"
+
     for item in shortcut_sequences(sequence):
-        widget.bind(item, lambda _event, callback=command: callback(), add="+")
+        widget.bind(item, handler, add="+")
         installed.append(item)
     return installed

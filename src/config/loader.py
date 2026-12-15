@@ -220,7 +220,7 @@ def load_config(path: str | Path) -> Config:
     file_path = Path(path)
     try:
         text = file_path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError) as exc:
+    except (OSError, UnicodeError, ValueError) as exc:
         raise ConfigError(f"cannot read {file_path}: {exc}") from exc
     try:
         tree = json.loads(_strip_comments(text))
@@ -256,7 +256,7 @@ def save_config(config: Config, path: str | Path | None = None) -> None:
     try:
         tmp.write_text(payload, encoding="utf-8")
         tmp.replace(target)
-    except OSError as exc:
+    except (OSError, UnicodeError, ValueError) as exc:
         raise ConfigError(f"cannot write {target}: {exc}") from exc
 
 
@@ -377,9 +377,15 @@ def _validate_media(
         if value is None:
             continue
         target = media_base / value  # absolute values replace the base as usual
-        if not target.exists():
+        try:
+            exists = target.exists()
+            is_file = target.is_file() if exists else False
+        except (OSError, UnicodeError, ValueError):
+            warnings.append(f"{prefix}/{field}: invalid path: {value}")
+            continue
+        if not exists:
             warnings.append(f"{prefix}/{field}: no such file: {value}")
-        elif not target.is_file():
+        elif not is_file:
             warnings.append(f"{prefix}/{field}: not a file: {value}")
 
 

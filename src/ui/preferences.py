@@ -13,6 +13,9 @@ try:
         STATUS_POSITIONS, clear_remembered_files, load_preferences,
         save_preferences,
     )
+    from ..editor import (
+        COLUMNS, EDITOR_COLUMN_LAYOUTS, normalize_hidden_columns,
+    )
     from ..errors import SettingsError
     from ..session import normalize_settings
     from .helpers.theme import (
@@ -31,6 +34,9 @@ except ImportError:  # started as a script from src/ui
         GRADES, IMAGE_DISPLAY_MODES, KEYBOARD_SHORTCUT_ACTIONS,
         STATUS_POSITIONS, clear_remembered_files, load_preferences,
         save_preferences,
+    )
+    from editor import (
+        COLUMNS, EDITOR_COLUMN_LAYOUTS, normalize_hidden_columns,
     )
     from src.errors import SettingsError
     from src.session import normalize_settings
@@ -134,6 +140,15 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         grade: tk.IntVar(value=preferences["score_deltas"][grade])
         for grade in GRADES
     }
+    editor_layout = tk.StringVar(
+        value=preferences.get("editor_column_layout", "global"))
+    hidden_columns = set(normalize_hidden_columns(
+        preferences.get("editor_hidden_columns",
+                        DEFAULT_PREFERENCES["editor_hidden_columns"])))
+    column_vars = {
+        column.key: tk.IntVar(value=0 if column.key in hidden_columns else 1)
+        for column in COLUMNS
+    }
 
     notebook = ttk.Notebook(window)
     notebook.pack(fill="both", expand=True, padx=ui(20), pady=ui(16))
@@ -182,6 +197,7 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     startup, startup_canvas = make_tab(tr("preferences.tab_startup"))
     images, images_canvas = make_tab(tr("preferences.tab_images"))
     advanced, advanced_canvas = make_tab(tr("preferences.tab_advanced"))
+    editor_tab, editor_canvas = make_tab(tr("preferences.tab_editor"))
     shortcuts_tab, shortcuts_canvas = make_tab(tr("preferences.tab_shortcuts"))
 
     tip(tk.Label(exercise, text="Exercise window opacity", font=THEME_FONT_BOLD,
@@ -391,6 +407,54 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         "count_random_direction").grid(
         row=2, column=0, columnspan=2, sticky="ew", pady=ui(4))
 
+    tk.Label(editor_tab, text="Column layout", font=THEME_FONT_BOLD,
+             bg=THEME_BG, fg=THEME_FG).grid(
+        row=0, column=0, columnspan=2, sticky="w")
+    for offset, (value, label) in enumerate((
+        ("global", "One set for every deck"),
+        ("per_deck", "Remember a set for each deck"),
+    )):
+        tip(tk.Radiobutton(
+            editor_tab, text=label, value=value, variable=editor_layout,
+            **check_options), "editor_column_layout").grid(
+            row=1 + offset, column=0, columnspan=2, sticky="w", pady=ui(2))
+    tk.Label(
+        editor_tab,
+        text="These are the default visible columns. The editor's Columns "
+             "menu changes the active layout per deck when that is enabled.",
+        font=THEME_FONT_SMALL, bg=THEME_BG, fg=THEME_FG_DIM,
+        wraplength=ui(280), justify="left",
+    ).grid(row=3, column=0, columnspan=2, sticky="w", pady=ui((4, 8)))
+
+    def _keep_one_editor_column(key):
+        if not any(variable.get() for variable in column_vars.values()):
+            column_vars[key].set(1)
+
+    tk.Label(editor_tab, text="Default visible columns", font=THEME_FONT_BOLD,
+             bg=THEME_BG, fg=THEME_FG).grid(
+        row=4, column=0, columnspan=2, sticky="w", pady=ui((4, 2)))
+    for index, column in enumerate(COLUMNS):
+        tip(tk.Checkbutton(
+            editor_tab, text=column.label, variable=column_vars[column.key],
+            command=lambda key=column.key: _keep_one_editor_column(key),
+            **check_options),
+            "editor_columns").grid(
+            row=5 + index // 2, column=index % 2, sticky="w", pady=ui(1))
+    reset_row = 5 + (len(COLUMNS) + 1) // 2
+    tip(tk.Button(editor_tab, text="Reset columns",
+                  command=lambda: _reset_editor_columns()),
+        "editor_reset_columns").grid(
+        row=reset_row, column=0, columnspan=2, sticky="w", pady=ui((8, 0)))
+
+    reset_editor_layout = {"active": False}
+
+    def _reset_editor_columns(clear_deck_layouts=False):
+        reset_editor_layout["active"] = clear_deck_layouts
+        default_hidden = set(normalize_hidden_columns(
+            DEFAULT_PREFERENCES["editor_hidden_columns"]))
+        for key, variable in column_vars.items():
+            variable.set(0 if key in default_hidden else 1)
+
     shortcut_row = 0
     for group_title, actions in (
         ("Exercise", ["reveal", "reveal_alt", "skip", "quit"]),
@@ -419,7 +483,8 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
     for body, canvas in (
         (exercise, exercise_canvas), (window_tab, window_canvas),
         (startup, startup_canvas), (images, images_canvas),
-        (advanced, advanced_canvas), (shortcuts_tab, shortcuts_canvas),
+        (advanced, advanced_canvas), (editor_tab, editor_canvas),
+        (shortcuts_tab, shortcuts_canvas),
     ):
         bind_wheel(body, canvas)
 
@@ -454,6 +519,8 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         distractor_source.set(DEFAULT_PREFERENCES["choose_distractor_source"])
         count_all_directions.set(int(DEFAULT_PREFERENCES["count_all_directions"]))
         count_random_direction.set(int(DEFAULT_PREFERENCES["count_random_direction"]))
+        editor_layout.set(DEFAULT_PREFERENCES["editor_column_layout"])
+        _reset_editor_columns(clear_deck_layouts=True)
         for key, variable in default_global_vars.items():
             variable.set(DEFAULT_PREFERENCES["default_global_settings"][key])
         for grade in GRADES:
@@ -514,6 +581,16 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         )
         preferences["count_all_directions"] = bool(count_all_directions.get())
         preferences["count_random_direction"] = bool(count_random_direction.get())
+        layout = editor_layout.get()
+        preferences["editor_column_layout"] = (
+            layout if layout in EDITOR_COLUMN_LAYOUTS
+            else DEFAULT_PREFERENCES["editor_column_layout"]
+        )
+        preferences["editor_hidden_columns"] = list(normalize_hidden_columns([
+            column.key for column in COLUMNS if not column_vars[column.key].get()
+        ]))
+        if reset_editor_layout["active"] and layout == "global":
+            preferences["editor_deck_columns"] = {}
         preferences["default_global_settings"] = defaults
         for grade, variable in score_vars.items():
             try:

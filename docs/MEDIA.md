@@ -38,6 +38,8 @@ Content modes select and filter at the same time:
 - Playback stops when the card window is destroyed and when a retry starts.
 - Decode failures and missing audio devices are raised as readable errors by
   `play_audio()` and shown as footer warnings instead of crashing the screen.
+- The deck editor's Play button uses the same helper and reports its
+  `RuntimeError` messages in a dialog; playback stops when the editor closes.
 - Tests set `SDL_AUDIODRIVER=dummy` and `PYGAME_HIDE_SUPPORT_PROMPT=1` before
   importing the media helpers.
 
@@ -53,3 +55,5 @@ Content modes select and filter at the same time:
   still shown in a label. The cache is a bounded LRU (32 entries); changing the
   image preferences clears it.
 - A file that cannot be decoded, or no Pillow at all, shows a dark placeholder.
+- The deck editor previews one image in its own window and drops that path's
+  cached sizes first, so replacing the file is visible without a restart.

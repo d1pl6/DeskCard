@@ -7,6 +7,7 @@ DeskCard - flashcard app that overlays on top of your screen until you finish th
 ## Table of Contents
 - [Install](#install)
 - [Usage](#usage)
+- [Editor](#editor)
 - [Exercises](#exercises)
     - [Anki](#anki)
     - [Choose](#choose)
@@ -53,6 +54,16 @@ Use `python tools/validator.py [all|text|sub|audio|image|other] FILE` to check a
 python -m app
 python app.py
 ```
+
+## Editor
+**Edit deck** opens the loaded deck; **Create new deck** writes an empty deck and opens it.
+
+- Categories: add, rename, delete (delete the cards or move them first), move all cards, enable/disable for study.
+- Cards: add, edit both faces, duplicate, move between categories, delete, reset progress. Card ids stay unique across the deck.
+- Table: search, category filter, sortable columns and a Columns menu. The category, id, front and back text columns are visible by default; sub, progress and media columns start hidden. The Columns menu changes either one layout for every deck or one per deck, depending on the Editor preference.
+- Detail pane: text, sub, audio and image fields per face, audio Play/Stop, and image preview in its own window.
+- Validation: blocking problems must be fixed before saving; warnings can be accepted. Invalid cards already in the file stay visible so they can be repaired.
+- Saving keeps a `.bak` copy of the previous file and warns before overwriting a deck that changed on disk. `#` comments are not written back.
 
 ## Exercises
 ### Global Exercise settings
@@ -103,6 +114,7 @@ Write answer, then click **Confirm** (or press Enter).
     - **Startup**: `Auto-load last deck on startup`; `Auto-load last settings file on startup`; `Default global settings` (Delay, Batches, Cards, Jitter).
     - **Images**: `Image display mode` (fit/stretch/original); `Max image size`; `Font scale`.
     - **Advanced**: `Enable debug log file`; `Increase direction counter in normal/reverse modes`.
+    - **Editor**: `Editor column layout` (one set for every deck or one per deck); default visible columns; reset columns.
     - **Shortcuts**.
 
 ## Uninstall

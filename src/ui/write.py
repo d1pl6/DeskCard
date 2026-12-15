@@ -423,10 +423,15 @@ class Application:
         if self._confirm_button is None:
             return
         disabled = self.locked or not self._current_text()
+        self._confirm_enabled = not disabled
+        # Keep the Tk button disabled so Space/Enter cannot activate it; the
+        # mouse click is handled by _on_confirm_click.
         self._confirm_button.configure(
-            state="disabled" if disabled else "normal",
+            state="disabled",
             bg="#3a3a3a" if disabled else THEME_ACCENT,
             fg="#777777" if disabled else THEME_ACCENT_FG,
+            disabledforeground="#777777" if disabled else THEME_ACCENT_FG,
+            cursor="arrow" if disabled else "hand2",
         )
 
     def _sync_warning(self):
@@ -474,10 +479,20 @@ class Application:
             font=FONT_HINT,
         )
         self._hint_label.pack(side="left")
+        self._confirm_enabled = False
+        # Disabled as a Tk button so Space/Enter never activates it; clicks are
+        # handled manually (keyboard shortcuts go through the root bindings).
         self._confirm_button = flat_button(
-            self._footer, tr("common.confirm"), command=self._confirm,
-            kind="accent")
+            self._footer, tr("common.confirm"), command=None, kind="accent")
+        self._confirm_button.configure(state="disabled", takefocus=0)
+        self._confirm_button.bind("<ButtonRelease-1>", self._on_confirm_click)
+        self._confirm_button.bind("<Button-1>", lambda _e: "break")
         self._confirm_button.pack(side="right")
+
+    def _on_confirm_click(self, _event=None):
+        if self._confirm_enabled:
+            self._confirm()
+        return "break"
 
     # -- body --------------------------------------------------------------
     def _build_body(self):

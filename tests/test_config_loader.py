@@ -72,6 +72,18 @@ class ConfigLoaderTests(unittest.TestCase):
             self.assertNotIn("c/two/front/text", warnings)
 
 
+    def test_media_path_with_null_byte_warns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "media.json"
+            path.write_text(json.dumps({"c": {
+                "enabled": True,
+                "one": {"front": {"text": "a", "audio": "clip\x00.wav"},
+                        "back": {"text": "b"}},
+            }}), encoding="utf-8")
+            warnings = " ".join(load_config(path).warnings)
+            self.assertIn("clip", warnings)
+
+
 class BlockValidationTests(unittest.TestCase):
     def test_radios_reject_unknown_option(self):
         block = RadiosBlock({"kind": "radios", "key": "mode",

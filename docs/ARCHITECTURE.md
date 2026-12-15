@@ -8,7 +8,8 @@ one plain-Python module; tkinter code only renders and reports results.
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
 | Entry / main window | `app.py`, `src/ui/loader.py` | Collect the deck, settings and category checkboxes; start a session. |
-| Deck data | `src/config/loader.py`, `src/errors.py` | Parse, validate and atomically write back deck JSON. |
+| Deck data | `src/config/loader.py`, `src/config/validation.py`, `src/errors.py` | Parse, validate and atomically write back deck JSON. Strict authoring checks live in the shared validator and back both `tools/validator.py` and the editor. |
+| Deck editor | `src/editor.py`, `src/ui/editor.py` | Edit a working copy of the raw deck tree: categories and cards, moves, column layout, previews, validation and save. The model is plain Python; the UI only renders and reports. |
 | Session engine | `src/session.py` | Own all study rules. Plain Python: **no tkinter**, so it is testable headlessly. |
 | Session runner | `src/ui/runner.py` | Turn engine events into windows and user actions. Owns no study rules. |
 | Exercise screens | `src/ui/anki.py`, `choose.py`, `connect.py`, `write.py`, `media.py` | Render one card, report a grade or a binary result. |
@@ -161,4 +162,33 @@ fallback.
   `_build_spec()` branch in `src/session.py`, a screen module, its schema in
   `src/ui/loader.py`, and a branch in `SessionRunner._show()`.
 - **New deck field**: extend the typed views in `src/config/loader.py` and the
-  checks in `tools/validator.py`.
+  checks in `src/config/validation.py`.
+- **New editor column**: add a `Column` to `COLUMNS` in `src/editor.py` and a
+  value branch in `CardEntry.value()`. Column visibility, preferences and the
+  table pick it up from that list.
+- **New editor action**: add the tree mutation and dirty tracking to
+  `DeckEditor` in `src/editor.py` (headless), then a button that calls it from
+  `src/ui/editor.py` and refreshes through `_mark_changed()`.
+
+## Deck editor
+
+`DeckEditor` reads the raw file tree (comments stripped) rather than
+`Config.tree`, because `load_config()` repairs counters and scores in memory.
+Edits happen on a working copy and reach the disk only through `save()`:
+
+- Validation comes from `src/config/validation.py`. Problems that would make
+  cards disappear or corrupt the file block saving; the rest are warnings shown
+  before the user confirms. Problems already present when the file was opened do
+  not block saving, so unrelated broken cards can be left for later.
+- Card ids are unique across the whole deck; category names must be non-empty,
+  unique and not `$version`. Moves refuse collisions.
+- `save()` keeps a `.bak` copy of the previous file, writes through a temporary
+  file and `os.replace()`, and refuses to overwrite a file changed on disk
+  after the editor opened it unless forced.
+- Comments are not preserved; the UI warns once per session.
+- `enabled` is per category. There is no per-card enabled state.
+- A new deck is `{"$version": 1}`. Discarding an unchanged new deck removes the
+  file again.
+
+Rows come from the raw tree, not `Config.cards`, so invalid cards are visible
+and repairable. Editing happens in the detail pane; the table is a summary.

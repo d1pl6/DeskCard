@@ -117,7 +117,7 @@ range.
 
 An existing `~/.deskcard/preferences.json` is copied to the new location on
 first load. The dialog has **Exercise**, **Window**, **Startup**, **Images**,
-**Advanced** and **Shortcuts** tabs; every control has a tooltip, and
+**Advanced**, **Editor** and **Shortcuts** tabs; every control has a tooltip, and
 Save and Reset are available on every tab. Reset restores all fields, including
 score deltas, remembered files and remembered window state; press Save to persist
 it. Changes such as the font scale and debug-log toggle take effect when Save is
@@ -148,6 +148,9 @@ pressed; the interface language applies after restarting DeskCard.
 | Default global settings | `1m` / `""` / `1` / `0` | Initial Delay, Batches, Cards and Jitter, validated with the same parser as settings files. |
 | Score change | -5 / 0 / +2 / +5 / +10 | Per-grade deltas shown on Anki's grade buttons. |
 | Remembered files | empty | Last deck, last settings file and up to 10 recent decks, shown and clearable in Preferences. The main window offers the recent decks as a read-only drop-down that loads the selected one. |
+| Editor column layout | `global` | `global` shares one set of visible editor columns across decks; `per_deck` remembers a separate set for each deck path. |
+| Editor default hidden columns | progress, media and `sub` columns | The global set. Visible by default: Category, ID, Front text, Back text. The editor's Columns menu edits the active layout and saves it immediately. |
+| Editor window | remembered | Size and position under the `deck_editor` window key, using the normal geometry preferences. |
 
 Default shortcuts:
 
@@ -155,7 +158,7 @@ Default shortcuts:
 | --- | --- |
 | Reveal / confirm | Enter (also keypad Enter) |
 | Reveal (alternate) | space |
-| Skip card | `s` |
+| Skip card | Ctrl+`s` |
 | Quit exercise | Escape |
 | Grades (Impossible → Easy) | `1`–`5` (also keypad) |
 | Choose choices | `1`–`9`, `0` (also keypad) |

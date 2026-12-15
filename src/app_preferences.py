@@ -13,8 +13,16 @@ from typing import Any
 
 try:
     from .i18n import available_languages
+    from .editor import (
+        DEFAULT_HIDDEN_COLUMNS, EDITOR_COLUMN_LAYOUTS,
+        PER_DECK_LAYOUT_LIMIT, normalize_hidden_columns,
+    )
 except ImportError:  # started as a script from src
     from i18n import available_languages
+    from editor import (
+        DEFAULT_HIDDEN_COLUMNS, EDITOR_COLUMN_LAYOUTS,
+        PER_DECK_LAYOUT_LIMIT, normalize_hidden_columns,
+    )
 
 APP_DIR_NAME = "DeskCard"
 LEGACY_PREFERENCES_PATH = Path.home() / ".deskcard" / "preferences.json"
@@ -55,7 +63,7 @@ KEYBOARD_SHORTCUT_ACTIONS = (
 DEFAULT_KEYBOARD_SHORTCUTS = {
     "reveal": "<Return>",
     "reveal_alt": "<space>",
-    "skip": "<Key-s>",
+    "skip": "<Control-Key-s>",
     "quit": "<Escape>",
     "grade_impossible": "<Key-1>",
     "grade_hard": "<Key-2>",
@@ -110,6 +118,9 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
     "keyboard_shortcuts": dict(DEFAULT_KEYBOARD_SHORTCUTS),
     "score_deltas": dict(DEFAULT_SCORE_DELTAS),
     "windows": {},
+    "editor_column_layout": "global",
+    "editor_hidden_columns": list(DEFAULT_HIDDEN_COLUMNS),
+    "editor_deck_columns": {},
 }
 
 
@@ -225,6 +236,24 @@ def load_preferences(path: str | Path | None = None) -> dict[str, Any]:
                     )
                 except (TypeError, ValueError):
                     pass
+
+    if data.get("editor_column_layout") in EDITOR_COLUMN_LAYOUTS:
+        result["editor_column_layout"] = data["editor_column_layout"]
+    hidden = data.get("editor_hidden_columns")
+    if isinstance(hidden, list):
+        result["editor_hidden_columns"] = list(normalize_hidden_columns(hidden))
+    layouts = data.get("editor_deck_columns")
+    if isinstance(layouts, dict):
+        # Keep the most recently stored layouts when an old file has more
+        # entries than the limit; the dict is written oldest first.
+        cleaned = [
+            (deck_path, list(normalize_hidden_columns(columns)))
+            for deck_path, columns in layouts.items()
+            if isinstance(deck_path, str)
+            and len(deck_path) <= 4096
+            and isinstance(columns, list)
+        ]
+        result["editor_deck_columns"] = dict(cleaned[-PER_DECK_LAYOUT_LIMIT:])
 
     windows = data.get("windows")
     if isinstance(windows, dict):

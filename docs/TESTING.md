@@ -25,6 +25,10 @@ classes and can also be run with `python -m unittest discover -s tests`.
 - `tests/test_session.py` writes a small temporary deck and drives `Session`
   with explicit settings; it covers parsing, card pools, ordering, direction
   counters, delays, results and write-back.
+- `tests/test_editor.py` covers the shared strict validator, every `DeckEditor`
+  mutation, save/backup/conflict behaviour, new-deck discard rules and the
+  column-layout preferences. It is headless; open the editor window manually
+  for Tk work.
 - Deck-loading tests use **`example.json`** in the repository root: two valid
   cards in two categories, plus the broken `new category/category` card whose
   missing `front` and `back` blocks produce two warnings. The two valid cards

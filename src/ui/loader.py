@@ -15,6 +15,7 @@ try:
     )
     from ..debug_log import configure_debug_log, log_debug, log_error
     from ..i18n import set_language
+    from .editor import create_and_edit_deck, show_deck_editor
     from .helpers.blocks import ExerciseTab, Section
     from .helpers.shortcuts import normalize_shortcut_map, shortcut_sequences
     from .helpers.tooltips import (
@@ -38,9 +39,10 @@ except ImportError:  # started as a script, not as a package
 
     here = Path(__file__).resolve().parent
     src = here.parent
+    sys.path.insert(0, str(src.parent))
     sys.path.insert(0, str(here))
     sys.path.insert(0, str(src))
-    sys.path.insert(0, str(src.parent))
+    sys.path.insert(0, str(here / "helpers"))
     from about import APP_NAME, show_about
     from app_preferences import (
         apply_window_preferences, clear_remembered_files, load_preferences,
@@ -48,6 +50,7 @@ except ImportError:  # started as a script, not as a package
     )
     from debug_log import configure_debug_log, log_debug, log_error
     from i18n import set_language
+    from ui.editor import create_and_edit_deck, show_deck_editor
     from helpers.blocks import ExerciseTab, Section
     from helpers.shortcuts import normalize_shortcut_map, shortcut_sequences
     from helpers.tooltips import (
@@ -527,17 +530,19 @@ class Application:
 
         self.deck_actions = tk.Frame(self.deck)
         self.deck_actions.grid(column=0, row=2, sticky="ew")
-        self.deck_actions.columnconfigure(1, weight=1)
+        self.deck_actions.columnconfigure(2, weight=1)
 
         self.deck_edit = tk.Button(self.deck_actions, text="Edit deck", command=self.on_deck_edit)
         self.deck_edit.grid(column=0, row=0, sticky="w")
+        self.deck_edit.configure(state="disabled")
         add_tooltip(self.deck_edit, SETTING_TOOLTIPS["edit_deck"])
 
         self.deck_new = tk.Button(self.deck_actions, text="Create new deck", command=self.on_deck_new)
         self.deck_new.grid(column=1, row=0, sticky="w", padx=ui((6, 0)))
+        add_tooltip(self.deck_new, SETTING_TOOLTIPS["new_deck"])
 
         self.deck_status = tk.Label(self.deck_actions, text="No deck selected")
-        self.deck_status.grid(column=1, row=0, sticky="e")
+        self.deck_status.grid(column=2, row=0, sticky="e")
         add_tooltip(self.deck_status, SETTING_TOOLTIPS["deck_status"])
 
         self.recent_frame = tk.Frame(self.deck)
@@ -996,6 +1001,7 @@ class Application:
         self.deck_status.configure(text=self._describe(config))
         self._refresh_content_locks()
         self._set_start_enabled(True)
+        self.deck_edit.configure(state="normal")
         recent_changed = remember_recent_deck(self.preferences, config.path)
         self._remember_file("last_deck", config.path)
         if recent_changed:
@@ -1016,6 +1022,7 @@ class Application:
         self.deck_status.configure(text="No deck selected")
         self._refresh_content_locks()
         self._set_start_enabled(False)
+        self.deck_edit.configure(state="disabled")
 
     def _fill_categories(self, config):
         """One checkbox per category: checked means it is used in the session."""
@@ -1106,12 +1113,42 @@ class Application:
         messagebox.showwarning(title, text, parent=self.root)
 
     def on_deck_edit(self):
-        # TODO
-        pass
+        """Open the loaded deck in the deck editor."""
+        if self.config is None:
+            messagebox.showinfo(
+                "Edit deck", "Load a deck before editing it.", parent=self.root)
+            return
+        self._open_editor(str(self.config.path))
 
     def on_deck_new(self):
-        # TODO
-        pass
+        """Create an empty deck file, then edit it."""
+        self._open_editor(None)
+
+    def _open_editor(self, path):
+        """Run the editor and reload the deck after a successful save."""
+        persist = not (
+            self._external_preferences and self.preferences_path is None)
+
+        def saved(saved_path):
+            loaded = self._load_deck(saved_path, quiet=True)
+            if not loaded:
+                log_error(f"deck saved in editor but reload failed: {saved_path}")
+                messagebox.showwarning(
+                    "Deck saved",
+                    "The deck was saved, but DeskCard could not reload it. "
+                    "Use Load deck to open the saved file.",
+                    parent=self.root,
+                )
+            self._refresh_recent_decks()
+
+        if path is None:
+            create_and_edit_deck(
+                self.root, self.preferences, persist=persist, on_saved=saved,
+                preferences_path=self.preferences_path)
+        else:
+            show_deck_editor(
+                self.root, path, self.preferences, persist=persist,
+                on_saved=saved, preferences_path=self.preferences_path)
 
     def on_footer_quit(self):
         if self.preferences.get("confirm_quit_reset", True):

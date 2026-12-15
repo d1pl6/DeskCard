@@ -197,3 +197,22 @@ def apply_theme(root):
         background=[("selected", THEME_ACCENT), ("active", THEME_ACCENT_HOVER)],
         foreground=[("selected", THEME_ACCENT_FG), ("active", THEME_ACCENT_FG)],
     )
+    # Treeview ignores the generic "." options on the default theme.
+    style.configure(
+        "Treeview", background=THEME_FIELD_BG, fieldbackground=THEME_FIELD_BG,
+        foreground=THEME_FG, bordercolor=THEME_BG, rowheight=ui(22),
+    )
+    style.configure(
+        "Treeview.Heading", background=THEME_BG, foreground=THEME_FG,
+        relief="flat", padding=ui([4, 2]),
+    )
+    style.map(
+        "Treeview",
+        background=[("selected", THEME_ACCENT)],
+        foreground=[("selected", THEME_ACCENT_FG)],
+    )
+    style.map(
+        "Treeview.Heading",
+        background=[("active", THEME_ACCENT_HOVER)],
+        foreground=[("active", THEME_ACCENT_FG)],
+    )

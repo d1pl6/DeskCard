@@ -49,6 +49,7 @@ SETTING_TOOLTIPS = {
     "deck_entry": "tooltip.setting.deck_entry",
     "deck_status": "tooltip.setting.deck_status",
     "edit_deck": "tooltip.setting.edit_deck",
+    "new_deck": "tooltip.setting.new_deck",
     "settings": "tooltip.setting.settings",
     "about": "tooltip.setting.about",
     "quit": "tooltip.setting.quit",
@@ -111,6 +112,9 @@ APP_SETTING_TOOLTIPS = {
     "preferences_save": "tooltip.app.preferences.save",
     "preferences_cancel": "tooltip.app.preferences.cancel",
     "preferences_reset": "tooltip.app.preferences.reset",
+    "editor_column_layout": "tooltip.app.editor_column_layout",
+    "editor_columns": "tooltip.app.editor_columns",
+    "editor_reset_columns": "tooltip.app.editor_reset_columns",
 }
 
 for _grade in ("impossible", "hard", "medium", "light", "easy"):
@@ -127,6 +131,34 @@ def tooltip_for_block(block):
     if block.spec.get("text") == "Difficulty":
         return SETTING_TOOLTIPS["difficulty"]
     return None
+
+
+EDITOR_TOOLTIPS = {
+    "add_category": "tooltip.editor.add_category",
+    "rename_category": "tooltip.editor.rename_category",
+    "delete_category": "tooltip.editor.delete_category",
+    "move_all_cards": "tooltip.editor.move_all_cards",
+    "category_enabled": "tooltip.editor.category_enabled",
+    "add_card": "tooltip.editor.add_card",
+    "duplicate_card": "tooltip.editor.duplicate_card",
+    "delete_card": "tooltip.editor.delete_card",
+    "move_card": "tooltip.editor.move_card",
+    "reset_progress": "tooltip.editor.reset_progress",
+    "save": "tooltip.editor.save",
+    "cancel": "tooltip.editor.cancel",
+    "validate": "tooltip.editor.validate",
+    "columns": "tooltip.editor.columns",
+    "search": "tooltip.editor.search",
+    "play_audio": "tooltip.editor.play_audio",
+    "stop_audio": "tooltip.editor.stop_audio",
+    "preview_image": "tooltip.editor.preview_image",
+    "face_audio": "tooltip.editor.face_audio",
+    "face_image": "tooltip.editor.face_image",
+    "card_id": "tooltip.editor.card_id",
+    "face_text": "tooltip.editor.face_text",
+    "face_sub": "tooltip.editor.face_sub",
+    "category_filter": "tooltip.editor.category_filter",
+}
 
 
 CONTENT_LOCK_TOOLTIPS = {
