@@ -142,7 +142,7 @@ pressed; the interface language applies after restarting DeskCard.
 | Randomize prompt content | on | Pick one checked Prompt content mode per card instead of showing all checked modes together. |
 | Randomize answer content | on | Pick one checked Answer content mode per card instead of showing all checked modes together. |
 | Choose distractor source | `current_category` | `deck_wide`, `score_filter`, `current_category` or `score_band` (±10 points). |
-| Keyboard shortcuts | defaults below | Remappable reveal, skip, quit, grade, choice and main-window tab keys. |
+| Keyboard shortcuts | defaults below | Remappable exercise, main-window and editor keys. |
 | Increase direction counter in normal/reverse modes | on | Applies to forced `normal`/`reverse` directions; Random has its own toggle. |
 | Increase direction counter in Random mode | on | Turn off to leave both counters unchanged when Direction is `random`. |
 | Default global settings | `1m` / `""` / `1` / `0` | Initial Delay, Batches, Cards and Jitter, validated with the same parser as settings files. |
@@ -163,6 +163,13 @@ Default shortcuts:
 | Grades (Impossible → Easy) | `1`–`5` (also keypad) |
 | Choose choices | `1`–`9`, `0` (also keypad) |
 | Main-window tabs | Ctrl+`1`–Ctrl+`4` |
+| Editor: save deck | Ctrl+`s` |
+| Editor: add card | Ctrl+`n` |
+| Editor: add category | Ctrl+Shift+`n` |
+| Editor: edit card | Ctrl+`e` |
+| Editor: rename card ID | Ctrl+`r` |
+| Editor: validate deck | `F7` |
+| Editor: find | Ctrl+`f` |
 
 Clear an entry to disable that shortcut. Keys use Tk names such as `Return`,
 `Escape`, `space`, `s`, `1` or `Ctrl+1`. Number keys also trigger their numeric

@@ -563,6 +563,23 @@ class DeckEditor:
                 data[new_key] = copy
         return new_key
 
+    def rename_card(self, category: str, key: str, new_key: str) -> str:
+        data = self.category_data(category)
+        if key in CATEGORY_META or key not in data:
+            raise EditorError(f"Card {category}/{key} does not exist")
+        if str(new_key).strip() == key:
+            return key
+        new_key = self._check_card_key(new_key)
+        items = []
+        for item_key, item_value in data.items():
+            if item_key == key:
+                items.append((new_key, item_value))
+            else:
+                items.append((item_key, item_value))
+        data.clear()
+        data.update(items)
+        return new_key
+
     def face_field(self, category: str, key: str, side: str, field: str) -> str:
         card = self._require_card(category, key)
         face = card.get(side)

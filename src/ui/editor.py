@@ -17,6 +17,9 @@ try:
         resolve_hidden_columns, store_hidden_columns,
     )
     from ..errors import EditorConflict, EditorError
+    from .helpers.shortcuts import (
+        bind_shortcut, normalize_shortcut_map, shortcut_sequences,
+    )
     from .helpers.theme import (
         THEME_ACCENT, THEME_BG, THEME_DANGER, THEME_FIELD_BG, THEME_FG,
         THEME_FG_DIM, THEME_FONT_BOLD, THEME_FONT_SMALL, apply_theme, ui,
@@ -45,6 +48,9 @@ except ImportError:  # started as a script from src/ui
         resolve_hidden_columns, store_hidden_columns,
     )
     from src.errors import EditorConflict, EditorError
+    from helpers.shortcuts import (
+        bind_shortcut, normalize_shortcut_map, shortcut_sequences,
+    )
     from helpers.theme import (
         THEME_ACCENT, THEME_BG, THEME_DANGER, THEME_FIELD_BG, THEME_FG,
         THEME_FG_DIM, THEME_FONT_BOLD, THEME_FONT_SMALL, apply_theme, ui,
@@ -469,13 +475,33 @@ class DeckEditorWindow:
         preview.pack(side="left", padx=ui(4))
 
     def _bind_keys(self):
-        self.window.bind("<Control-s>", lambda _event: self._save())
-        self.window.bind("<Control-S>", lambda _event: self._save())
-        self.window.bind("<Control-n>", lambda _event: self._add_card())
-        self.window.bind("<Control-N>", lambda _event: self._add_card())
-        self.window.bind("<Control-f>", lambda _event: self._focus_search())
-        self.window.bind("<Control-F>", lambda _event: self._focus_search())
+        for sequence in getattr(self, "_shortcut_bindings", ()):
+            try:
+                self.window.unbind(sequence)
+            except tk.TclError:
+                pass
+        shortcuts = normalize_shortcut_map(
+            self.preferences.get("keyboard_shortcuts"))
+        actions = {
+            "editor_save": self._save,
+            "editor_add_card": self._add_card,
+            "editor_add_category": self._add_category,
+            "editor_edit_card": self._edit_card,
+            "editor_rename_id": self._rename_card_id,
+            "editor_validate": self._validate_now,
+            "editor_find": self._focus_search,
+        }
+        self._shortcut_bindings = []
+        for action, command in actions.items():
+            sequence = shortcuts.get(action, "")
+            for item in shortcut_sequences(sequence):
+                self.window.bind(item, lambda _event, fn=command: self._run_shortcut(fn), add="+")
+                self._shortcut_bindings.append(item)
         self.window.bind("<Delete>", self._on_delete_key)
+
+    def _run_shortcut(self, command):
+        command()
+        return "break"
 
     def _focus_search(self):
         self.search_entry.focus_set()
@@ -1217,6 +1243,72 @@ class DeckEditorWindow:
         self._select_card(category, key)
         self._focus_details()
 
+    def _edit_card(self):
+        self._commit_details()
+        entry = self._selected_entry()
+        if entry is None:
+            return
+        if not entry.is_object:
+            messagebox.showinfo(
+                "Edit card",
+                "This card is not a JSON object and cannot be edited as a card.",
+                parent=self.window)
+            return
+        used_ids = {item.key for item in self.editor.card_entries()
+                    if item.key != entry.key}
+        result = _NewCardDialog(
+            self.window, entry.category, entry.key, used_ids,
+            front_text=entry.value("front.text"),
+            back_text=entry.value("back.text"),
+            title="Edit card", focus_field=1,
+        ).result
+        if result is None:
+            return
+        key, front_text, back_text = result
+        try:
+            target_key = key
+            if key != entry.key:
+                target_key = self.editor.rename_card(entry.category, entry.key, key)
+            self.editor.set_face_field(
+                entry.category, target_key, "front", "text", front_text)
+            self.editor.set_face_field(
+                entry.category, target_key, "back", "text", back_text)
+        except EditorError as error:
+            messagebox.showerror(
+                "Cannot edit card", _display(str(error)),
+                parent=self.window)
+            return
+        self._current = (entry.category, target_key)
+        self._refresh_all()
+        self._select_card(entry.category, target_key)
+        self._focus_details()
+
+    def _rename_card_id(self):
+        self._commit_details()
+        entry = self._selected_entry()
+        if entry is None:
+            return
+        new = simpledialog.askstring(
+            "Rename card ID",
+            f"New ID for {_display(repr(entry.key))}:",
+            initialvalue=_display(entry.key),
+            parent=self.window,
+        )
+        if new is None:
+            return
+        if new.strip() == entry.key:
+            return
+        try:
+            key = self.editor.rename_card(entry.category, entry.key, new)
+        except EditorError as error:
+            messagebox.showerror(
+                "Cannot rename card", _display(str(error)),
+                parent=self.window)
+            return
+        self._current = (entry.category, key)
+        self._refresh_all()
+        self._select_card(entry.category, key)
+
     def _duplicate_card(self):
         self._commit_details()
         entry = self._selected_entry()
@@ -1523,12 +1615,14 @@ def _file_exists(path):
 class _NewCardDialog:
     """Ask for a card id and its two text sides."""
 
-    def __init__(self, parent, category, next_id, used_ids=()):
+    def __init__(self, parent, category, card_id, used_ids=(), *,
+                 front_text="", back_text="", title="Add card",
+                 focus_field=1):
         self.result = None
         self.used_ids = set(used_ids)
         dialog = tk.Toplevel(parent)
         self.dialog = dialog
-        dialog.title("Add card")
+        dialog.title(title)
         dialog.transient(parent)
         dialog.resizable(False, False)
         apply_theme(dialog)
@@ -1541,9 +1635,9 @@ class _NewCardDialog:
                  fg=THEME_FG_DIM, bg=THEME_BG).grid(
             column=0, row=0, columnspan=2, sticky="w", pady=ui((0, 6)))
 
-        self.id_var = tk.StringVar(value=next_id)
-        self.front_var = tk.StringVar()
-        self.back_var = tk.StringVar()
+        self.id_var = tk.StringVar(value=card_id)
+        self.front_var = tk.StringVar(value=front_text)
+        self.back_var = tk.StringVar(value=back_text)
         self.error_var = tk.StringVar()
 
         rows = (
@@ -1575,7 +1669,8 @@ class _NewCardDialog:
         dialog.bind("<Return>", lambda _event: self._accept())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
-        self.entries[1].focus_set()
+        focus = max(0, min(focus_field, len(self.entries) - 1))
+        self.entries[focus].focus_set()
         dialog.grab_set()
         dialog.wait_window()
         parent.grab_set()

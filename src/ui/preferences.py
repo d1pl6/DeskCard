@@ -69,6 +69,13 @@ SHORTCUT_LABELS = {
     "grade_easy": "Grade: Easy",
     **{f"choice_{index}": f"Choice {index}" for index in range(1, 11)},
     **{f"tab_{index}": f"Tab {index}" for index in range(1, 5)},
+    "editor_save": "Save deck",
+    "editor_add_card": "Add card",
+    "editor_add_category": "Add category",
+    "editor_edit_card": "Edit card",
+    "editor_rename_id": "Rename card ID",
+    "editor_validate": "Validate deck",
+    "editor_find": "Find in editor",
 }
 
 
@@ -464,6 +471,11 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         ]),
         ("Choose choices", [f"choice_{index}" for index in range(1, 11)]),
         ("Main window", [f"tab_{index}" for index in range(1, 5)]),
+        ("Editor", [
+            "editor_save", "editor_add_card", "editor_add_category",
+            "editor_edit_card", "editor_rename_id", "editor_validate",
+            "editor_find",
+        ]),
     ):
         tk.Label(shortcuts_tab, text=group_title, font=THEME_FONT_BOLD,
                  bg=THEME_BG, fg=THEME_FG).grid(

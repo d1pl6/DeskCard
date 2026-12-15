@@ -59,6 +59,8 @@ KEYBOARD_SHORTCUT_ACTIONS = (
     "grade_light", "grade_easy",
     *[f"choice_{index}" for index in range(1, 11)],
     *[f"tab_{index}" for index in range(1, 5)],
+    "editor_save", "editor_add_card", "editor_add_category",
+    "editor_edit_card", "editor_rename_id", "editor_validate", "editor_find",
 )
 DEFAULT_KEYBOARD_SHORTCUTS = {
     "reveal": "<Return>",
@@ -73,6 +75,13 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
     **{f"choice_{index}": f"<Key-{index}>" for index in range(1, 10)},
     "choice_10": "<Key-0>",
     **{f"tab_{index}": f"<Control-Key-{index}>" for index in range(1, 5)},
+    "editor_save": "<Control-Key-s>",
+    "editor_add_card": "<Control-Key-n>",
+    "editor_add_category": "<Control-Shift-Key-n>",
+    "editor_edit_card": "<Control-Key-e>",
+    "editor_rename_id": "<Control-Key-r>",
+    "editor_validate": "<F7>",
+    "editor_find": "<Control-Key-f>",
 }
 
 DEFAULT_SCORE_DELTAS = {

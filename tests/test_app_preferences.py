@@ -667,5 +667,15 @@ class UiScaleMathTests(unittest.TestCase):
         self.assertEqual(theme._scaled_number(0, 2.0), 0)
 
 
+    def test_editor_shortcut_defaults_present(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefs = app_preferences.load_preferences(Path(directory) / "missing.json")
+            shortcuts = prefs["keyboard_shortcuts"]
+            self.assertEqual(shortcuts["editor_add_category"], "<Control-Shift-Key-n>")
+            self.assertEqual(shortcuts["editor_edit_card"], "<Control-Key-e>")
+            self.assertEqual(shortcuts["editor_rename_id"], "<Control-Key-r>")
+            self.assertEqual(shortcuts["editor_validate"], "<F7>")
+
+
 if __name__ == "__main__":
     unittest.main()

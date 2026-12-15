@@ -229,6 +229,25 @@ class DeckEditorTests(unittest.TestCase):
             ["1", "3", "2"],
         )
 
+    def test_rename_card_preserves_order_and_data(self):
+        editor = self.editor({"one": {"1": valid_card("a", "b"), "2": valid_card("c", "d")}})
+        renamed = editor.rename_card("one", "1", "10")
+        self.assertEqual(renamed, "10")
+        self.assertEqual(
+            [key for key in editor.category_data("one") if key != "enabled"],
+            ["10", "2"],
+        )
+        self.assertEqual(editor.category_data("one")["10"]["front"]["text"], "a")
+
+    def test_rename_card_rejects_collisions_and_reserved(self):
+        editor = self.editor({"one": {"1": valid_card(), "2": valid_card()}})
+        with self.assertRaises(EditorError):
+            editor.rename_card("one", "1", "2")
+        with self.assertRaises(EditorError):
+            editor.rename_card("one", "1", "enabled")
+        with self.assertRaises(EditorError):
+            editor.rename_card("one", "1", "")
+
     def test_move_card_checks_destination(self):
         editor = self.editor({
             "one": {"1": valid_card()},
