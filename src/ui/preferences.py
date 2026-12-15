@@ -96,7 +96,6 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
 
     window = tk.Toplevel(parent)
     window.title("DeskCard - Preferences")
-    window.resizable(False, False)
     window.transient(parent)
     apply_theme(window)
 
@@ -631,7 +630,7 @@ def show_preferences(parent, preferences=None, path=None, persist=True):
         bg=THEME_ACCENT, fg=THEME_BG, activebackground=THEME_ACCENT,
     ), "preferences_save").pack(side="right")
 
-    width = min(ui(520), parent.winfo_screenwidth() - ui(40))
+    width = min(ui(600), parent.winfo_screenwidth() - ui(40))
     height = min(ui(560), parent.winfo_screenheight() - ui(80))
     window.geometry(f"{width}x{height}")
     window.update_idletasks()
